@@ -187,15 +187,6 @@
             .floating-card { position: static; margin: 12px auto 0; width: max-content; }
             .install-row { flex-direction: column; align-items: flex-start; }
         }
-        @@media (max-width: 620px) {
-            .wrap { width: min(100% - 24px, 1180px); }
-            .nav { min-height: 66px; }
-            .brand span { font-size: 1.2rem; }
-            .btn { min-height: 40px; padding-inline: 12px; }
-            .btn-install { display: none !important; }
-            .hero { padding: 42px 0 48px; }
-            .cards { grid-template-columns: 1fr; }
-            .trial-box { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -266,7 +257,6 @@
                             <div class="screen-row"><span>Son işlem</span><strong style="color:#059669">Tahsilat</strong></div>
                         </div>
                     </div>
-                    <div class="floating-card float-right">Ana ekrana ekle</div>
                 </div>
             </div>
         </section>
@@ -287,21 +277,6 @@
                     <article class="card"><div class="card-icon">04</div><b>Admin görünümü</b><p>Admin tüm kullanıcı hareketlerini izler; kullanıcı sadece kendi kayıtlarını görür.</p></article>
                 </div>
             </div>
-        </section>
-
-        <section class="section soft" id="nasil">
-            <div class="wrap">
-                <div class="section-kicker" style="text-align:center;">Nasıl kullanılır?</div>
-                <h2 class="section-title" style="text-align:center;">Cari takibi bilmeyen biri bile birkaç dakikada başlar.</h2>
-                <p class="muted" style="text-align:center; max-width:760px; margin:16px auto 0;">Cari kişi veya firmadır; hareket ise o cariye yazdığınız satış, alış, tahsilat ya da ödeme kaydıdır. Caricep bu kayıtları düzenler ve bakiyeyi otomatik hesaplar.</p>
-                <div class="timeline"></div>
-                <div class="steps">
-                    <article class="card"><div class="card-icon">1</div><b>Kayıt ol ve giriş yap</b><p>1 yıl ücretsiz başla. Her kullanıcı kendi alanında çalışır; admin tüm hareketleri görebilir.</p></article>
-                    <article class="card"><div class="card-icon">2</div><b>Cari grubunu seç</b><p>Bireysel, kurumsal, tedarikçi veya kendi özel grubunu oluştur.</p></article>
-                    <article class="card"><div class="card-icon">3</div><b>Müşteri veya tedarikçi ekle</b><p>Ad, telefon ve adres bilgisiyle cari kartı oluştur.</p></article>
-                    <article class="card"><div class="card-icon">4</div><b>Satış, alış veya ödeme gir</b><p>Her hareket bakiyeye otomatik yansır.</p></article>
-                    <article class="card"><div class="card-icon">5</div><b>Ödeme takvimini izle</b><p>Yaklaşan vadeleri gör ve tahsilat düzenini kaybetme.</p></article>
-                    <article class="card"><div class="card-icon">6</div><b>Telefona ekle</b><p>Android'de yükle butonuyla, iPhone'da Safari paylaş menüsünden ana ekrana ekle.</p></article>
                 </div>
             </div>
         </section>
@@ -338,8 +313,6 @@
                         <a class="btn btn-primary" href="@instagramUrl" target="_blank" rel="noopener">Instagram DM</a>
                         <a class="btn btn-ghost" href="mailto:@contactEmail?subject=Caricep%20Geri%20D%C3%B6n%C3%BC%C5%9F">Mail Gönder</a>
                     </div>
-                    <p class="muted" style="margin-bottom:0;">@contactEmail</p>
-                </article>
             </div>
         </section>
 
@@ -360,7 +333,6 @@
                     </div>
                 </article>
             </div>
-        </section>
 
         <section class="install-strip">
             <div class="wrap install-row">
@@ -368,7 +340,6 @@
                     <h2 style="margin:0;">Caricep'i herkes deneyebilir.</h2>
                     <p>1 yıl ücretsiz kayıt olun, ilk carinizi ekleyin ve uygulamayı ana ekrana sabitleyin.</p>
                 </div>
-                <a class="btn btn-accent" href="/kayit">Kayıt Ol ve Başla</a>
             </div>
         </section>
     </main>
