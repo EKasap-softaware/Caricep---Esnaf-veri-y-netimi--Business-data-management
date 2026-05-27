@@ -1,0 +1,216 @@
+@model ksp1.Models.ViewModels.RaporlarViewModel
+@{
+    ViewData["Title"] = "Raporlar";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+    <div>
+        <div class="small text-uppercase text-muted fw-bold mb-2">Raporlama</div>
+        <h3 class="fw-bold mb-1">Kategori Raporlari</h3>
+        <small class="text-muted">Carileri kategori bazinda borc, alacak ve bakiye olarak izleyin.</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="/Home/Index" class="btn btn-outline-dark rounded-pill px-3">Genel Bakis</a>
+        <a href="/Home/OdemeTakvimi" class="btn btn-dark rounded-pill px-3">Odeme Takvimi</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <small class="text-uppercase text-muted fw-bold d-block mb-2">Toplam Cari</small>
+                <div class="fs-4 fw-bold text-dark">@Model.ToplamCariSayisi</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <small class="text-uppercase text-muted fw-bold d-block mb-2">Toplam Borc</small>
+                <div class="fs-4 fw-bold text-danger">@Model.ToplamBorc.ToString("N2") TL</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <small class="text-uppercase text-muted fw-bold d-block mb-2">Toplam Alacak</small>
+                <div class="fs-4 fw-bold text-success">@Model.ToplamAlacak.ToString("N2") TL</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <small class="text-uppercase text-muted fw-bold d-block mb-2">Net Bakiye</small>
+                <div class="fs-4 fw-bold @(Model.NetBakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(Model.NetBakiye).ToString("N2") TL</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 pt-3">
+                <h5 class="fw-bold mb-0">Bugun Ne Alindi / Satildi?</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Cari Grubu</th>
+                            <th class="text-end">Satis</th>
+                            <th class="text-end">Alis</th>
+                            <th class="text-end">Tahsilat</th>
+                            <th class="text-end">Odeme</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.GunlukIslemRaporu.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">Bugun hareket yok.</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var item in Model.GunlukIslemRaporu)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@item.Donem</td>
+                                    <td class="text-end text-danger fw-bold">@item.Satis.ToString("N2") TL</td>
+                                    <td class="text-end text-primary fw-bold">@item.Alis.ToString("N2") TL</td>
+                                    <td class="text-end text-success fw-bold">@item.Tahsilat.ToString("N2") TL</td>
+                                    <td class="text-end text-warning fw-bold">@item.Odeme.ToString("N2") TL</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 pt-3">
+                <h5 class="fw-bold mb-0">Bu Ay Ne Alindi / Satildi?</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Cari Grubu</th>
+                            <th class="text-end">Satis</th>
+                            <th class="text-end">Alis</th>
+                            <th class="text-end">Tahsilat</th>
+                            <th class="text-end">Odeme</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.AylikIslemRaporu.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">Bu ay hareket yok.</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var item in Model.AylikIslemRaporu)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@item.Donem</td>
+                                    <td class="text-end text-danger fw-bold">@item.Satis.ToString("N2") TL</td>
+                                    <td class="text-end text-primary fw-bold">@item.Alis.ToString("N2") TL</td>
+                                    <td class="text-end text-success fw-bold">@item.Tahsilat.ToString("N2") TL</td>
+                                    <td class="text-end text-warning fw-bold">@item.Odeme.ToString("N2") TL</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-grid gap-4">
+    @foreach (var kategori in Model.Kategoriler)
+    {
+        <section class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+                    <div>
+                        <h5 class="fw-bold mb-1">@kategori.Kategori</h5>
+                        <small class="text-muted">@kategori.CariSayisi adet cari kaydi</small>
+                    </div>
+                    <div class="d-flex flex-wrap gap-3">
+                        <div class="text-end">
+                            <div class="small text-muted">Toplam Borc</div>
+                            <div class="fw-bold text-danger">@kategori.ToplamBorc.ToString("N2") TL</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="small text-muted">Toplam Alacak</div>
+                            <div class="fw-bold text-success">@kategori.ToplamAlacak.ToString("N2") TL</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="small text-muted">Net Bakiye</div>
+                            <div class="fw-bold @(kategori.NetBakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(kategori.NetBakiye).ToString("N2") TL</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="small text-muted">Bugun Satis / Alis</div>
+                            <div class="fw-bold">@kategori.GunlukSatis.ToString("N2") / @kategori.GunlukAlis.ToString("N2") TL</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="small text-muted">Bu Ay Satis / Alis</div>
+                            <div class="fw-bold">@kategori.AylikSatis.ToString("N2") / @kategori.AylikAlis.ToString("N2") TL</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cari</th>
+                                <th>Iletisim</th>
+                                <th class="text-end">Borc</th>
+                                <th class="text-end">Alacak</th>
+                                <th class="text-end">Bakiye</th>
+                                <th class="text-end">Detay</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (kategori.Cariler.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">Bu kategoride cari bulunmuyor.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                foreach (var cari in kategori.Cariler.OrderByDescending(x => Math.Abs(x.Bakiye)).ThenBy(x => x.Ad))
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="fw-semibold">@cari.Ad</div>
+                                            @if (!string.IsNullOrWhiteSpace(cari.Adres))
+                                            {
+                                                <div class="small text-muted">@cari.Adres</div>
+                                            }
+                                        </td>
+                                        <td>@(string.IsNullOrWhiteSpace(cari.Telefon) ? "-" : cari.Telefon)</td>
+                                        <td class="text-end text-danger fw-semibold">@cari.Borc.ToString("N2") TL</td>
+                                        <td class="text-end text-success fw-semibold">@cari.Alacak.ToString("N2") TL</td>
+                                        <td class="text-end fw-bold @(cari.Bakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(cari.Bakiye).ToString("N2") TL</td>
+                                        <td class="text-end">
+                                            <a href="/Home/CariDetay/@cari.Id" class="btn btn-sm btn-outline-dark">Ac</a>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    }
+</div>

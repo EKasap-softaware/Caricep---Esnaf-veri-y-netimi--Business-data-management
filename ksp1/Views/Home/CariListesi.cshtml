@@ -1,0 +1,377 @@
+@model List<ksp1.Models.Cari>
+@{
+    string tip = ViewBag.Kategori ?? "Bireysel";
+    var kategoriler = ViewBag.Kategoriler as List<string> ?? new List<string> { "Bireysel", "Kurumsal", "Tedarikci" };
+    string baslik = $"{tip} Cariler";
+    string renk = tip switch
+    {
+        "Kurumsal" => "primary",
+        "Tedarikci" => "warning",
+        _ => "info"
+    };
+    string icon = tip switch
+    {
+        "Kurumsal" => "fa-building",
+        "Tedarikci" => "fa-truck",
+        _ => "fa-user"
+    };
+
+    ViewData["Title"] = baslik;
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="list-hero mb-4">
+    <div>
+        <div class="small text-uppercase text-muted fw-bold mb-2">Cari Yonetimi</div>
+        <h3 class="fw-bold mb-1"><i class="fas @icon text-@renk me-2"></i>@baslik</h3>
+        <small class="text-muted">Toplam @Model.Count kayit bulundu.</small>
+    </div>
+    <div class="list-actions">
+        <div class="view-toggle" role="group" aria-label="Gorunum secenekleri">
+            <button class="active" type="button" data-view="card" onclick="setListView('card')"><i class="fas fa-grip"></i> Kart</button>
+            <button type="button" data-view="table" onclick="setListView('table')"><i class="fas fa-table-list"></i> Tablo</button>
+        </div>
+        <button class="btn btn-@renk rounded-pill px-4 fw-bold text-white" type="button" onclick="openNewModal()">
+            <i class="fas fa-plus me-2"></i>Yeni Cari
+        </button>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+    @foreach (var kategori in kategoriler)
+    {
+        var selected = string.Equals(tip, kategori, StringComparison.OrdinalIgnoreCase);
+        <a href="/Home/CariListesi?tip=@Uri.EscapeDataString(kategori)" class="btn @(selected ? $"btn-{renk} text-white" : "btn-outline-secondary") rounded-pill px-3">@kategori</a>
+    }
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-2">
+        <div class="input-group">
+            <span class="input-group-text bg-white border-0 ps-3"><i class="fas fa-search text-muted"></i></span>
+            <input type="text" id="searchBox" class="form-control border-0 py-2" placeholder="Isim, telefon veya adres ara...">
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 cari-card-view" id="listArea">
+    @if (Model.Count == 0)
+    {
+        <div class="col-12">
+            <div class="card border-0 shadow-sm text-center py-5 text-muted">
+                <div class="card-body">
+                    <i class="fas fa-folder-open fa-3x opacity-25 mb-3"></i>
+                    <p class="mb-0">Bu grupta henuz cari kaydi yok.</p>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        foreach (var item in Model.OrderBy(x => x.Ad))
+        {
+            decimal bakiye = item.Borc - item.Alacak;
+            string bakiyeRenk = bakiye > 0 ? "text-danger" : (bakiye < 0 ? "text-success" : "text-muted");
+            string durumText = bakiye > 0 ? "Borclu" : (bakiye < 0 ? "Alacakli" : "Kapali");
+            string jsAd = item.Ad.Replace("'", "\\'");
+            string jsAdres = (item.Adres ?? "").Replace("'", "\\'").Replace("\n", "\\n").Replace("\r", "");
+            string jsTelefon = (item.Telefon ?? "").Replace("'", "\\'");
+            string jsTip = item.Tip.Replace("'", "\\'");
+
+            <div class="col-12 col-sm-6 col-xl-4 search-item">
+                <div class="card border-0 shadow-sm h-100 card-hover">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+                            <div class="flex-grow-1" onclick="window.location.href='/Home/CariDetay/@item.Id'" style="cursor:pointer;">
+                                <h5 class="fw-bold mb-1 text-truncate">@item.Ad</h5>
+                                <small class="text-muted d-block"><i class="fas fa-phone me-1"></i>@(string.IsNullOrWhiteSpace(item.Telefon) ? "-" : item.Telefon)</small>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-sm btn-light border-0 text-primary shadow-sm" type="button" onclick="editCari(@item.Id, '@jsAd', '@jsTelefon', '@jsAdres', '@jsTip')" title="Duzenle">
+                                    <i class="fas fa-pen"></i>
+                                </button>
+                                <button class="btn btn-sm btn-light border-0 text-danger shadow-sm" type="button" onclick="deleteCari(@item.Id)" title="Sil">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mb-3 text-muted small" onclick="window.location.href='/Home/CariDetay/@item.Id'" style="cursor:pointer;">
+                            <i class="fas fa-location-dot me-1"></i>@(string.IsNullOrWhiteSpace(item.Adres) ? "Adres bilgisi yok" : item.Adres)
+                        </div>
+
+                        <div class="mt-auto pt-3 border-top" onclick="window.location.href='/Home/CariDetay/@item.Id'" style="cursor:pointer;">
+                            <div class="d-flex justify-content-between align-items-end">
+                                <div>
+                                    <small class="text-uppercase text-muted fw-bold d-block mb-1">Guncel Bakiye</small>
+                                    <div class="fw-bold fs-5 @bakiyeRenk money-mask">@Math.Abs(bakiye).ToString("N2") TL</div>
+                                </div>
+                                <span class="badge bg-light @bakiyeRenk border">@durumText</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<div class="cari-table-view" id="tableArea" style="display:none;">
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Ad / Unvan</th>
+                        <th>Telefon</th>
+                        <th>Adres</th>
+                        <th class="text-end">Guncel Bakiye</th>
+                        <th>Durum</th>
+                        <th class="text-end">Islem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-5">Bu grupta henuz cari kaydi yok.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model.OrderBy(x => x.Ad))
+                        {
+                            decimal bakiye = item.Borc - item.Alacak;
+                            string bakiyeRenk = bakiye > 0 ? "text-danger" : (bakiye < 0 ? "text-success" : "text-muted");
+                            string durumText = bakiye > 0 ? "Borclu" : (bakiye < 0 ? "Alacakli" : "Kapali");
+                            string jsAd = item.Ad.Replace("'", "\\'");
+                            string jsAdres = (item.Adres ?? "").Replace("'", "\\'").Replace("\n", "\\n").Replace("\r", "");
+                            string jsTelefon = (item.Telefon ?? "").Replace("'", "\\'");
+                            string jsTip = item.Tip.Replace("'", "\\'");
+
+                            <tr class="search-item-table">
+                                <td>
+                                    <a href="/Home/CariDetay/@item.Id" class="fw-bold text-decoration-none text-dark">@item.Ad</a>
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Telefon) ? "-" : item.Telefon)</td>
+                                <td class="text-muted">@(string.IsNullOrWhiteSpace(item.Adres) ? "Adres bilgisi yok" : item.Adres)</td>
+                                <td class="text-end fw-bold @bakiyeRenk money-mask">@Math.Abs(bakiye).ToString("N2") TL</td>
+                                <td><span class="badge bg-light @bakiyeRenk border">@durumText</span></td>
+                                <td class="text-end">
+                                    <a class="btn btn-sm btn-light border me-1" href="/Home/CariDetay/@item.Id" title="Detay"><i class="fas fa-eye"></i></a>
+                                    <button class="btn btn-sm btn-light border text-primary me-1" type="button" onclick="editCari(@item.Id, '@jsAd', '@jsTelefon', '@jsAdres', '@jsTip')" title="Duzenle">
+                                        <i class="fas fa-pen"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-light border text-danger" type="button" onclick="deleteCari(@item.Id)" title="Sil">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCari" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-@renk text-white border-0">
+                <h5 class="modal-title fw-bold" id="modalTitle">Yeni Cari</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <form id="formCari">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Id" id="cId" value="0">
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Kategori</label>
+                        <select name="Tip" id="cTip" class="form-select form-select-lg" required>
+                            @foreach (var kategori in kategoriler)
+                            {
+                                <option value="@kategori" selected="@(string.Equals(kategori, tip, StringComparison.OrdinalIgnoreCase))">@kategori</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Ad / Unvan</label>
+                        <input name="Ad" id="cAd" class="form-control form-control-lg" required placeholder="Cari adi girin">
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Telefon</label>
+                        <input name="Telefon" id="cTel" class="form-control form-control-lg" placeholder="05...">
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Adres</label>
+                        <textarea name="Adres" id="cAdres" class="form-control form-control-lg" rows="2" placeholder="Adres bilgisi"></textarea>
+                    </div>
+                    <button class="btn btn-@renk w-100 fw-bold text-white" type="button" onclick="saveCari()">Kaydet</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        $(document).ready(function () {
+            let isPrivacyMode = localStorage.getItem('privacyMode') === 'true';
+            if (isPrivacyMode) {
+                $('.money-mask').each(function () {
+                    $(this).attr('data-raw', $(this).text());
+                    $(this).text('*** TL');
+                });
+            }
+        });
+
+        $('#searchBox').on('keyup', function () {
+            var value = $(this).val().toLowerCase();
+            $(".search-item").filter(function () {
+                $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
+            });
+            $(".search-item-table").filter(function () {
+                $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
+            });
+        });
+
+        function setListView(view) {
+            const isTable = view === 'table';
+            $('#listArea').toggle(!isTable);
+            $('#tableArea').toggle(isTable);
+            $('.view-toggle button').removeClass('active');
+            $(`.view-toggle button[data-view="${view}"]`).addClass('active');
+            localStorage.setItem('cariListView', view);
+        }
+
+        setListView(localStorage.getItem('cariListView') || 'card');
+
+        function openNewModal() {
+            $('#cId').val(0);
+            $('#cTip').val('@tip');
+            $('#cAd').val('');
+            $('#cTel').val('');
+            $('#cAdres').val('');
+            $('#modalTitle').text('Yeni Cari');
+            $('#modalCari').modal('show');
+        }
+
+        function editCari(id, ad, tel, adres, tip) {
+            $('#cId').val(id);
+            $('#cTip').val(tip || '@tip');
+            $('#cAd').val(ad);
+            $('#cTel').val(tel);
+            $('#cAdres').val(adres);
+            $('#modalTitle').text('Cari Duzenle');
+            $('#modalCari').modal('show');
+        }
+
+        function saveCari() {
+            var form = $('#formCari');
+            if (!form[0].checkValidity()) {
+                form[0].reportValidity();
+                return;
+            }
+
+            $.post('/Home/SaveCari', form.serialize(), function (res) {
+                if (res.success) {
+                    Swal.fire({ icon: 'success', title: 'Kaydedildi', timer: 900, showConfirmButton: false })
+                        .then(() => location.href = '/Home/CariListesi?tip=' + encodeURIComponent($('#cTip').val()));
+                } else {
+                    Swal.fire('Hata', res.message, 'error');
+                }
+            });
+        }
+
+        function deleteCari(id) {
+            Swal.fire({
+                title: 'Cari silinsin mi?',
+                text: 'Bu cariye ait tum hareketler de silinir.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                confirmButtonText: 'Sil',
+                cancelButtonText: 'Vazgec'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                $.post('/Home/DeleteCari', { id: id }, function (res) {
+                    if (res.success) {
+                        Swal.fire({ icon: 'success', title: 'Silindi', timer: 900, showConfirmButton: false })
+                            .then(() => location.reload());
+                    } else {
+                        Swal.fire('Hata', res.message, 'error');
+                    }
+                });
+            });
+        }
+    </script>
+    <style>
+        .card-hover {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.08) !important;
+        }
+
+        .list-hero {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
+        }
+
+        .list-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .view-toggle {
+            display: inline-flex;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+            border-radius: 999px;
+            background: #f8fafc;
+            padding: 3px;
+        }
+
+        .view-toggle button {
+            border: 0;
+            border-radius: 999px;
+            background: transparent;
+            color: #64748b;
+            font-weight: 800;
+            padding: 8px 12px;
+        }
+
+        .view-toggle button.active {
+            background: #111827;
+            color: #fff;
+        }
+
+        @@media (max-width: 767px) {
+            .list-hero {
+                align-items: stretch;
+                flex-direction: column;
+            }
+
+            .list-actions {
+                justify-content: flex-start;
+            }
+        }
+    </style>
+}

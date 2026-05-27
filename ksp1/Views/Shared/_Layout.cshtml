@@ -1,0 +1,420 @@
+@using System.Security.Claims
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Antiforgery
+@inject ksp1.Models.Context Db
+@inject IAntiforgery Antiforgery
+@{
+    var antiforgeryTokens = Antiforgery.GetAndStoreTokens(Context);
+    var currentController = ViewContext.RouteData.Values["Controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["Action"]?.ToString() ?? "";
+    var currentTip = Context.Request.Query["tip"].ToString();
+    var currentUserValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var currentUserId = int.TryParse(currentUserValue, out var parsedUserId) ? parsedUserId : 0;
+    var isAdmin = User.IsInRole("Admin");
+    var defaultCategories = new[] { "Bireysel", "Kurumsal", "Tedarikci" };
+    var savedCategories = currentUserId > 0
+        ? await Db.CariKategorileri.Where(x => x.OwnerAdminId == currentUserId).Select(x => x.Ad).ToListAsync()
+        : new List<string>();
+    var usedCategories = currentUserId > 0
+        ? await Db.Cariler.Where(x => x.OwnerAdminId == currentUserId).Select(x => x.Tip).Distinct().ToListAsync()
+        : new List<string>();
+    var cariCategories = defaultCategories
+        .Concat(savedCategories)
+        .Concat(usedCategories)
+        .Where(x => !string.IsNullOrWhiteSpace(x))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(x => Array.IndexOf(defaultCategories, x) == -1 ? 1 : 0)
+        .ThenBy(x => Array.IndexOf(defaultCategories, x) == -1 ? x : Array.IndexOf(defaultCategories, x).ToString())
+        .ToList();
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="request-verification-token" content="@antiforgeryTokens.RequestToken" />
+    <title>@ViewData["Title"] - Caricep</title>
+
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1f2937">
+    <meta name="application-name" content="Caricep">
+    <meta name="apple-mobile-web-app-title" content="Caricep">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/svg+xml" href="/images/caricep-icon.svg">
+    <link rel="apple-touch-icon" href="/images/icon-192x192.png">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/simple-keyboard@latest/build/css/index.css">
+
+    <style>
+        :root {
+            --sidebar-bg: #111827;
+            --primary: #0d6efd;
+            --bg-body: #f3f4f6;
+        }
+
+        html {
+            font-size: 14px;
+            min-height: 100%;
+        }
+
+        @@media (min-width: 768px) {
+            html { font-size: 16px; }
+        }
+
+        body {
+            background-color: var(--bg-body);
+            font-family: 'Inter', sans-serif;
+            color: #374151;
+            overflow-x: hidden;
+        }
+
+        .sidebar {
+            width: 270px;
+            background: var(--sidebar-bg);
+            color: #fff;
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            z-index: 1050;
+            transition: transform 0.3s ease;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-menu {
+            padding: 16px;
+            flex-grow: 1;
+        }
+
+        .nav-link {
+            color: #9ca3af;
+            padding: 12px 14px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            text-decoration: none;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .nav-link:hover,
+        .nav-link.active {
+            color: #fff;
+            background: var(--primary);
+        }
+
+        .main-content {
+            margin-left: 270px;
+            min-height: 100vh;
+            padding: 28px;
+            transition: margin 0.3s ease;
+        }
+
+        .topbar-mobile {
+            display: none;
+            background: #fff;
+            padding: 14px 18px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            position: sticky;
+            top: 0;
+            z-index: 1040;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sidebar-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.35);
+            z-index: 1045;
+            opacity: 0;
+            visibility: hidden;
+            transition: 0.3s;
+        }
+
+        @@media (max-width: 991px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.show { transform: translateX(0); }
+            .sidebar-overlay.show { opacity: 1; visibility: visible; }
+            .main-content { margin-left: 0; padding: 16px; }
+            .topbar-mobile { display: flex; }
+        }
+
+        #keyboard-container {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: #f8f9fa;
+            padding: 15px 10px;
+            z-index: 9999;
+            box-shadow: 0 -10px 25px rgba(0,0,0,0.12);
+        }
+
+        .close-keyboard {
+            position: absolute;
+            right: 20px;
+            top: -45px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 10px 10px 0 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar-mobile">
+        <h5 class="m-0 fw-bolder">Caricep</h5>
+        <button class="btn btn-light" type="button" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+    <aside class="sidebar" id="sidebar">
+        <div class="p-4 border-bottom border-white border-opacity-10">
+            <h5 class="m-0 fw-bold">Caricep<br><small class="opacity-50 fs-6">Cari Yonetim</small></h5>
+        </div>
+
+        <div class="sidebar-menu">
+            <div class="mb-4 px-2">
+                <button id="btnPanelMode" class="btn btn-outline-warning btn-sm w-100 fw-bold mb-2" type="button" onclick="togglePanelMode()">Sanal Klavye Kapali</button>
+                <button id="installButton" class="btn btn-success btn-sm w-100 fw-bold" style="display:none;" type="button">
+                    <i class="fas fa-download me-1"></i> Uygulamayi Yukle
+                </button>
+            </div>
+
+            <a href="/Home/Index" class="nav-link @(currentController == "Home" && currentAction == "Index" ? "active" : "")">
+                <i class="fas fa-chart-pie me-2"></i> Genel Bakis
+            </a>
+
+            <div class="d-flex align-items-center justify-content-between px-3 mt-4 mb-2">
+                <span class="small opacity-50 text-uppercase">Cari Gruplari</span>
+                <button class="btn btn-sm btn-outline-light border-0 py-0 px-2" type="button" data-bs-toggle="modal" data-bs-target="#modalCariKategori" title="Kategori ekle">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+            @foreach (var kategori in cariCategories)
+            {
+                var active = currentController == "Home" && currentAction == "CariListesi" && string.Equals(currentTip, kategori, StringComparison.OrdinalIgnoreCase);
+                var iconClass = kategori switch
+                {
+                    "Bireysel" => "fa-user text-info",
+                    "Kurumsal" => "fa-building text-primary",
+                    "Tedarikci" => "fa-truck text-warning",
+                    _ => "fa-tag text-light"
+                };
+                <a href="/Home/CariListesi?tip=@Uri.EscapeDataString(kategori)" class="nav-link @(active ? "active" : "")">
+                    <i class="fas @iconClass me-2"></i> @kategori
+                </a>
+            }
+
+            <div class="px-3 mt-4 mb-2 small opacity-50 text-uppercase">Planlama</div>
+            <a href="/Home/OdemeTakvimi" class="nav-link @(currentController == "Home" && currentAction == "OdemeTakvimi" ? "active" : "")">
+                <i class="fas fa-calendar-days me-2 text-warning"></i> Odeme Takvimi
+            </a>
+            <a href="/Home/Raporlar" class="nav-link @(currentController == "Home" && currentAction == "Raporlar" ? "active" : "")">
+                <i class="fas fa-chart-column me-2 text-light"></i> Raporlar
+            </a>
+            <a href="/Messages/Send" class="nav-link @(currentController == "Messages" && currentAction == "Send" ? "active" : "")">
+                <i class="fas fa-paper-plane me-2 text-info"></i> Admine Mesaj
+            </a>
+            <a href="/Messages/MyMessages" class="nav-link @(currentController == "Messages" && currentAction == "MyMessages" ? "active" : "")">
+                <i class="fas fa-envelope-open-text me-2 text-warning"></i> Mesajlarim
+            </a>
+            <a href="/Account/Profile" class="nav-link @(currentController == "Account" && currentAction == "Profile" ? "active" : "")">
+                <i class="fas fa-user-cog me-2 text-light"></i> Profilim
+            </a>
+            <a href="/Home/Hakkimizda" class="nav-link @(currentController == "Home" && currentAction == "Hakkimizda" ? "active" : "")">
+                <i class="fas fa-circle-info me-2 text-info"></i> Hakkimizda
+            </a>
+
+            <div class="px-3 mt-4 mb-2 small opacity-50 text-uppercase">Yonetim</div>
+            <a href="/Home/Gider" class="nav-link @(currentController == "Home" && currentAction == "Gider" ? "active" : "")">
+                <i class="fas fa-wallet me-2 text-danger"></i> Giderler
+            </a>
+            @if (User.IsInRole("Admin"))
+            {
+                <a href="/Users/Index" class="nav-link @(currentController == "Users" ? "active" : "")">
+                    <i class="fas fa-user-shield me-2 text-success"></i> Kullanicilar
+                </a>
+                <a href="/Messages/Inbox" class="nav-link @(currentController == "Messages" && currentAction == "Inbox" ? "active" : "")">
+                    <i class="fas fa-inbox me-2 text-warning"></i> Gelen Mesajlar
+                </a>
+                <a href="/Messages/Broadcast" class="nav-link @(currentController == "Messages" && currentAction == "Broadcast" ? "active" : "")">
+                    <i class="fas fa-bullhorn me-2 text-info"></i> Toplu Mesaj
+                </a>
+            }
+        </div>
+
+        <div class="p-3 border-top border-white border-opacity-10">
+            <form action="/cikis" method="post" class="m-0">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="nav-link w-100 text-start bg-transparent border-0 text-danger fw-bold">
+                    <i class="fas fa-power-off me-2"></i> Guvenli Cikis
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="modal fade" id="modalCariKategori" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-dark text-white border-0">
+                    <h5 class="modal-title fw-bold">Kategori Ekle</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body bg-light">
+                    <form id="formCariKategori">
+                        @Html.AntiForgeryToken()
+                        <label class="small fw-bold text-muted mb-1">Kategori adi</label>
+                        <input name="ad" id="kategoriAd" class="form-control form-control-lg mb-3" required placeholder="Orn. Bayiler">
+                        <button class="btn btn-dark w-100 fw-bold" type="button" onclick="saveCariKategori()">Kaydet</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <main class="main-content">
+        @RenderBody()
+    </main>
+
+    <div id="keyboard-container">
+        <button class="close-keyboard" type="button" onclick="closeKeyboard()">Kapat</button>
+        <div class="simple-keyboard"></div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/simple-keyboard@latest/build/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.0/dist/browser/signalr.min.js"></script>
+    <script src="/js/site.js"></script>
+
+    <script>
+        if (window.jQuery) {
+            $.ajaxSetup({
+                beforeSend: function (xhr, settings) {
+                    const token = document.querySelector('meta[name="request-verification-token"]')?.content;
+                    const method = (settings.type || settings.method || 'GET').toUpperCase();
+                    if (token && !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method)) {
+                        xhr.setRequestHeader('RequestVerificationToken', token);
+                    }
+                }
+            });
+        }
+
+        function saveCariKategori() {
+            const form = $('#formCariKategori');
+            if (!form[0].checkValidity()) {
+                form[0].reportValidity();
+                return;
+            }
+
+            $.post('/Home/SaveCariKategori', form.serialize(), function (res) {
+                if (res.success) {
+                    location.href = '/Home/CariListesi?tip=' + encodeURIComponent($('#kategoriAd').val());
+                    return;
+                }
+
+                alert(res.message || 'Kategori kaydedilemedi.');
+            });
+        }
+
+        if (window.signalR) {
+            const appEventConnection = new signalR.HubConnectionBuilder()
+                .withUrl('/hubs/app-events')
+                .withAutomaticReconnect()
+                .build();
+
+            appEventConnection.on('DataChanged', function (event) {
+                if (!event || !event.entityName) {
+                    return;
+                }
+
+                const eventOwnerId = event.ownerAdminId || event.OwnerAdminId;
+                if (eventOwnerId && eventOwnerId !== @currentUserId) {
+                    return;
+                }
+
+                if (['Cari', 'CariIslem', 'CariKategori'].includes(event.entityName)) {
+                    setTimeout(() => location.reload(), 500);
+                }
+            });
+
+            appEventConnection.start().catch(function () { });
+        }
+
+        function toggleSidebar() {
+            $("#sidebar, #sidebarOverlay").toggleClass("show");
+        }
+
+        let isPanelMode = localStorage.getItem('panelMode') === 'true';
+        let keyboard;
+        let selectedInput;
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const Keyboard = window.SimpleKeyboard.default;
+            keyboard = new Keyboard({
+                onChange: value => {
+                    if (selectedInput) {
+                        selectedInput.value = value;
+                        selectedInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                },
+                onKeyPress: button => {
+                    if (button === "{shift}") {
+                        const layout = keyboard.options.layoutName;
+                        keyboard.setOptions({ layoutName: layout === "default" ? "shift" : "default" });
+                    }
+                    if (button === "{enter}") {
+                        closeKeyboard();
+                    }
+                },
+                layout: {
+                    default: ['1 2 3 4 5 6 7 8 9 0', 'q w e r t y u i o p g u', 'a s d f g h j k l s i', 'z x c v b n m o c , .', '{shift} {space} {bksp} {enter}'],
+                    shift: ['1 2 3 4 5 6 7 8 9 0', 'Q W E R T Y U I O P G U', 'A S D F G H J K L S I', 'Z X C V B N M O C , .', '{shift} {space} {bksp} {enter}']
+                },
+                display: { '{bksp}': 'Sil', '{enter}': 'Tamam', '{shift}': 'ABC/abc', '{space}': 'Bosluk' }
+            });
+
+            document.body.addEventListener('focusin', (e) => {
+                if (isPanelMode && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.type !== 'date') {
+                    selectedInput = e.target;
+                    keyboard.setInput(selectedInput.value);
+                    $("#keyboard-container").show();
+                }
+            });
+
+            const btn = document.getElementById('btnPanelMode');
+            const updateBtn = () => {
+                btn.className = isPanelMode ? "btn btn-warning btn-sm w-100 fw-bold mb-2" : "btn btn-outline-warning btn-sm w-100 fw-bold mb-2";
+                btn.innerText = isPanelMode ? "Tablet Modu Acik" : "Sanal Klavye Kapali";
+            };
+
+            updateBtn();
+
+            window.togglePanelMode = () => {
+                isPanelMode = !isPanelMode;
+                localStorage.setItem('panelMode', isPanelMode);
+                updateBtn();
+                if (!isPanelMode) closeKeyboard();
+            };
+        });
+
+        function closeKeyboard() {
+            $("#keyboard-container").hide();
+        }
+    </script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,12 @@
+[
+  {
+    "UserId": 3,
+    "AccountTable": "Admins",
+    "Username": "Emre kasap",
+    "FullName": "Emre kasap",
+    "Email": "Emrekasap@caricep.local",
+    "Phone": "05555554141",
+    "BusinessType": null,
+    "UpdatedAt": "2026-05-20T20:34:18.5122031+03:00"
+  }
+]

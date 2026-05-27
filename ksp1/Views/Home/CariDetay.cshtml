@@ -1,0 +1,1766 @@
+@using System.Globalization
+@using System.Text.Json
+@model ksp1.Models.Cari
+@{
+    ViewData["Title"] = Model.Ad;
+    Layout = "~/Views/Shared/_Layout.cshtml";
+
+    var islemler = (Model.Islemler ?? new List<ksp1.Models.CariIslem>())
+        .OrderBy(x => x.Tarih)
+        .ThenBy(x => x.Id)
+        .ToList();
+
+    var bakiyeHaritasi = new Dictionary<int, decimal>();
+    decimal yuruyenBakiye = 0;
+    foreach (var islem in islemler)
+    {
+        if (islem.IslemTuru == "Tahsilat" || islem.IslemTuru == "Alis")
+        {
+            yuruyenBakiye -= islem.Tutar;
+        }
+        else
+        {
+            yuruyenBakiye += islem.Tutar;
+        }
+
+        bakiyeHaritasi[islem.Id] = yuruyenBakiye;
+    }
+
+    var tersSiraliIslemler = islemler
+        .OrderByDescending(x => x.Tarih)
+        .ThenByDescending(x => x.Id)
+        .ToList();
+
+    Func<ksp1.Models.CariIslem, string> gosterimMetni = item =>
+    {
+        if (!string.IsNullOrWhiteSpace(item.UrunCinsi))
+        {
+            return item.UrunCinsi;
+        }
+
+        return string.IsNullOrWhiteSpace(item.Aciklama) ? "-" : item.Aciklama;
+    };
+
+    Func<decimal, string> paraMetni = tutar => tutar.ToString("N2") + " TL";
+    Func<ksp1.Models.CariIslem, bool> borcYazanIslem = item =>
+        item.IslemTuru == "Satis" || item.IslemTuru == "BorcEkle" || item.IslemTuru == "Odeme";
+    Func<ksp1.Models.CariIslem, string> verilenMetni = item => item.IslemTuru switch
+    {
+        "Satis" => gosterimMetni(item),
+        "BorcEkle" => string.IsNullOrWhiteSpace(item.Aciklama) ? "Manuel borc" : item.Aciklama,
+        "Odeme" => string.IsNullOrWhiteSpace(item.Aciklama) ? "Odeme" : item.Aciklama,
+        _ => "-"
+    };
+    Func<ksp1.Models.CariIslem, string> alinanMetni = item => item.IslemTuru switch
+    {
+        "Alis" => gosterimMetni(item),
+        "Tahsilat" => string.IsNullOrWhiteSpace(item.Aciklama) ? "Tahsilat" : item.Aciklama,
+        _ => "-"
+    };
+    var toplamVerilen = islemler.Where(x => borcYazanIslem(x)).Sum(x => x.Tutar);
+    var toplamAlinan = islemler.Where(x => !borcYazanIslem(x)).Sum(x => x.Tutar);
+    var bakiyeDurumu = Model.Bakiye > 0
+        ? "Bu cari size borclu"
+        : Model.Bakiye < 0
+            ? "Bu cariye borcunuz var"
+            : "Hesap kapali";
+    var ekstreNo = "CAR-" + Model.Id.ToString("000000");
+
+    var hazirKalemler = ViewBag.HazirKalemler as List<ksp1.Models.ViewModels.HazirKalemSecenekViewModel> ?? new();
+    var birimler = ViewBag.Birimler as List<string> ?? new List<string> { "Adet", "Kg", "Litre", "Paket", "Koli", "Metre", "Saat" };
+    var hazirKalemJson = JsonSerializer.Serialize(hazirKalemler.Select(x => new { x.Ad, x.VarsayilanBirim }));
+}
+
+<div id="printArea">
+    <div class="print-only statement-sheet">
+        <div class="statement-top">
+            <div>
+                <div class="statement-brand">Caricep</div>
+                <div class="statement-title">Cari Hesap Ekstresi</div>
+                <div class="statement-muted">Ekstre No: @ekstreNo | Tarih: @DateTime.Now.ToString("dd.MM.yyyy HH:mm")</div>
+            </div>
+            <div class="statement-status @(Model.Bakiye >= 0 ? "debt" : "credit")">
+                <span>Net Bakiye</span>
+                <strong>@paraMetni(Math.Abs(Model.Bakiye))</strong>
+                <small>@bakiyeDurumu</small>
+            </div>
+        </div>
+
+        <div class="statement-customer">
+            <div>
+                <span>Cari Adi</span>
+                <strong>@Model.Ad</strong>
+            </div>
+            <div>
+                <span>Cari Tipi</span>
+                <strong>@Model.Tip</strong>
+            </div>
+            <div>
+                <span>Telefon</span>
+                <strong>@(string.IsNullOrWhiteSpace(Model.Telefon) ? "-" : Model.Telefon)</strong>
+            </div>
+            <div>
+                <span>Adres</span>
+                <strong>@(string.IsNullOrWhiteSpace(Model.Adres) ? "-" : Model.Adres)</strong>
+            </div>
+        </div>
+
+        <table class="statement-table">
+            <thead>
+                <tr>
+                    <th>Tarih</th>
+                    <th>Islem</th>
+                    <th>Ne Verildi</th>
+                    <th>Ne Alindi</th>
+                    <th class="text-end">Miktar</th>
+                    <th class="text-end">Birim Fiyat</th>
+                    <th class="text-end">Borc (+)</th>
+                    <th class="text-end">Alacak (-)</th>
+                    <th>Vade</th>
+                    <th class="text-end">Bakiye</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (islemler.Count == 0)
+                {
+                    <tr>
+                        <td colspan="10" class="statement-empty">Bu cariye ait hesap hareketi bulunmuyor.</td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var item in islemler)
+                    {
+                        var satirBakiye = bakiyeHaritasi[item.Id];
+                        var borcTutari = borcYazanIslem(item) ? item.Tutar : 0;
+                        var alacakTutari = borcYazanIslem(item) ? 0 : item.Tutar;
+                        var miktarText = item.Miktar > 0
+                            ? item.Miktar.ToString("N2") + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
+                            : "-";
+                        var vadeText = item.VadeTarihi.HasValue ? item.VadeTarihi.Value.ToString("dd.MM.yyyy") : "-";
+
+                        <tr>
+                            <td>@item.Tarih.ToString("dd.MM.yyyy")</td>
+                            <td>@item.IslemTuru</td>
+                            <td>
+                                <strong>@verilenMetni(item)</strong>
+                                @if (borcYazanIslem(item) && !string.IsNullOrWhiteSpace(item.Aciklama) && item.Aciklama != item.UrunCinsi)
+                                {
+                                    <small>@item.Aciklama</small>
+                                }
+                            </td>
+                            <td>
+                                <strong>@alinanMetni(item)</strong>
+                                @if (!borcYazanIslem(item) && !string.IsNullOrWhiteSpace(item.Aciklama) && item.Aciklama != item.UrunCinsi)
+                                {
+                                    <small>@item.Aciklama</small>
+                                }
+                            </td>
+                            <td class="text-end">@miktarText</td>
+                            <td class="text-end">@(item.BirimFiyat > 0 ? paraMetni(item.BirimFiyat) : "-")</td>
+                            <td class="text-end amount-debt">@(borcTutari > 0 ? paraMetni(borcTutari) : "-")</td>
+                            <td class="text-end amount-credit">@(alacakTutari > 0 ? paraMetni(alacakTutari) : "-")</td>
+                            <td>@vadeText</td>
+                            <td class="text-end statement-balance">@paraMetni(Math.Abs(satirBakiye))</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+
+        <div class="statement-footer">
+            <div>
+                <strong>Not</strong>
+                <span>Bu ekstre Caricep uzerinden hazirlanmistir. Borc/Alacak durumu kayitli hareketlere gore hesaplanir.</span>
+            </div>
+            <div class="statement-signature">
+                <span>Yetkili</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="cari-detail-shell d-print-none">
+        <div class="cari-hero">
+            <div class="cari-hero-main">
+                <a href="/Home/CariListesi?tip=@Model.Tip" class="back-link">
+                    <i class="fas fa-arrow-left me-1"></i> Listeye don
+                </a>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h2 class="cari-title">@Model.Ad</h2>
+                    <span class="cari-type">@Model.Tip</span>
+                </div>
+                <div class="cari-meta">
+                    <span><i class="fas fa-phone me-1"></i>@(string.IsNullOrWhiteSpace(Model.Telefon) ? "-" : Model.Telefon)</span>
+                    <span><i class="fas fa-location-dot me-1"></i>@(string.IsNullOrWhiteSpace(Model.Adres) ? "Adres yok" : Model.Adres)</span>
+                </div>
+            </div>
+            <div class="cari-hero-actions">
+                @if (Model.Bakiye < 0)
+                {
+                    <button class="btn btn-warning rounded-pill px-4 fw-bold text-dark d-print-none" type="button" data-bs-toggle="modal" data-bs-target="#addDebtPlanModal">
+                        <i class="fas fa-calendar-plus me-2"></i>Odeme Takvimine Ekle
+                    </button>
+                }
+                <a href="/Home/OdemeTakvimi" class="btn btn-outline-warning rounded-pill px-4 fw-bold d-print-none">
+                    <i class="fas fa-calendar-days me-2"></i>Odeme Takvimi
+                </a>
+                <button class="btn btn-outline-danger rounded-pill px-4 fw-bold d-print-none" type="button" onclick="window.print()">
+                    <i class="fas fa-file-pdf me-2"></i>Ekstre Yazdir
+                </button>
+            </div>
+        </div>
+
+        <div class="cari-summary-panel net-only">
+            <div class="balance-focus @(Model.Bakiye >= 0 ? "is-debt" : "is-credit")">
+                <span>Net Bakiye</span>
+                <strong class="money-mask">@Math.Abs(Model.Bakiye).ToString("N2") TL</strong>
+                <small>@bakiyeDurumu</small>
+            </div>
+        </div>
+    </div>
+
+    @* Butonlar ayni kalacak sekilde yalnizca cevresindeki sayfa tasarimi sadelestirildi. *@
+    <div class="row g-2 mb-4 d-print-none quick-actions">
+        <div class="col-6 col-md-4 col-xl">
+            <button class="btn btn-danger w-100 py-3 fw-bold shadow-sm" type="button" onclick="openSaleModal()">
+                <i class="fas fa-cart-plus d-block mb-1 fs-5"></i> Satis Ekle
+            </button>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <button class="btn btn-primary w-100 py-3 fw-bold shadow-sm" type="button" onclick="openPurchaseModal()">
+                <i class="fas fa-boxes-stacked d-block mb-1 fs-5"></i> Alis Ekle
+            </button>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <button class="btn btn-success w-100 py-3 fw-bold shadow-sm" type="button" onclick="openSingleModal('Tahsilat')">
+                <i class="fas fa-money-bill-wave d-block mb-1 fs-5"></i> Tahsilat
+            </button>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <button class="btn btn-warning w-100 py-3 fw-bold shadow-sm" type="button" onclick="openSingleModal('Odeme')">
+                <i class="fas fa-hand-holding-dollar d-block mb-1 fs-5"></i> Odeme
+            </button>
+        </div>
+        <div class="col-12 col-md-4 col-xl">
+            <button class="btn btn-secondary w-100 py-3 fw-bold shadow-sm" type="button" onclick="openSingleModal('BorcEkle')">
+                <i class="fas fa-plus-circle d-block mb-1 fs-5"></i> Manuel Borc
+            </button>
+        </div>
+    </div>
+
+    <div class="movement-panel d-print-none">
+        <div class="movement-header">
+            <div>
+                <h5>Hesap Hareketleri</h5>
+                <p>Her hareketin turu, detayi, tutari ve sonraki bakiyesi tek satirda gorunur.</p>
+            </div>
+            <span>@tersSiraliIslemler.Count hareket</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table movement-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Tarih</th>
+                        <th>Islem</th>
+                        <th>Detay</th>
+                        <th class="text-end">Tutar</th>
+                        <th class="text-end">Bakiye</th>
+                        <th class="text-end">Islem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (tersSiraliIslemler.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6" class="empty-state">
+                                <i class="fas fa-receipt"></i>
+                                <strong>Henuz hareket yok</strong>
+                                <span>Ilk satis, tahsilat veya odeme kaydini ustteki butonlardan ekleyebilirsiniz.</span>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in tersSiraliIslemler)
+                        {
+                            var satirBakiye = bakiyeHaritasi[item.Id];
+                            var isBorc = borcYazanIslem(item);
+                            var badgeClass = item.IslemTuru switch
+                            {
+                                "Satis" => "type-sale",
+                                "Alis" => "type-purchase",
+                                "Tahsilat" => "type-collection",
+                                "Odeme" => "type-payment",
+                                _ => "type-manual"
+                            };
+                            var netClass = satirBakiye >= 0 ? "text-danger" : "text-success";
+                            var amountClass = isBorc ? "text-danger" : "text-success";
+                            var amountSign = isBorc ? "+" : "-";
+                            var amountLabel = item.IslemTuru switch
+                            {
+                                "Satis" => "Borç yazıldı",
+                                "BorcEkle" => "Manuel borç",
+                                "Odeme" => "Ödeme yapıldı",
+                                "Alis" => "Alış kaydı",
+                                "Tahsilat" => "Tahsilat alındı",
+                                _ => "Hareket"
+                            };
+                            var miktarText = item.Miktar > 0
+                                ? item.Miktar.ToString("N2") + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
+                                : string.Empty;
+                            var fiyatText = item.BirimFiyat > 0 ? item.BirimFiyat.ToString("N2") + " TL" : string.Empty;
+                            var vadeText = item.IslemTuru == "Alis" && item.VadeTarihi.HasValue
+                                ? "Vade: " + item.VadeTarihi.Value.ToString("dd.MM.yyyy")
+                                : string.Empty;
+
+                            <tr>
+                                <td data-label="Tarih">
+                                    <div class="date-cell">@item.Tarih.ToString("dd.MM.yyyy")</div>
+                                </td>
+                                <td data-label="Islem"><span class="movement-badge @badgeClass">@item.IslemTuru</span></td>
+                                <td data-label="Detay">
+                                    <div class="movement-title">@amountLabel</div>
+                                    @if (!string.IsNullOrWhiteSpace(gosterimMetni(item)) && gosterimMetni(item) != "-")
+                                    {
+                                        <div class="movement-description">@gosterimMetni(item)</div>
+                                    }
+                                    <div class="movement-sub">
+                                        @if (!string.IsNullOrWhiteSpace(miktarText))
+                                        {
+                                            <span>@miktarText</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(fiyatText))
+                                        {
+                                            <span>@fiyatText</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(vadeText))
+                                        {
+                                            <span>@vadeText</span>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(item.Aciklama) && item.Aciklama != item.UrunCinsi)
+                                    {
+                                        <div class="small text-muted mt-1">@item.Aciklama</div>
+                                    }
+                                </td>
+                                <td data-label="Tutar" class="text-end fw-bold @amountClass money-mask">@amountSign@item.Tutar.ToString("N2") TL</td>
+                                <td data-label="Bakiye" class="text-end fw-bold @netClass money-mask">@Math.Abs(satirBakiye).ToString("N2") TL</td>
+                                <td data-label="Islem" class="text-end">
+                                    <button class="btn btn-sm btn-outline-primary me-1"
+                                            type="button"
+                                            data-id="@item.Id"
+                                            data-cariid="@item.CariId"
+                                            data-tur="@item.IslemTuru"
+                                            data-tarih="@item.Tarih.ToString("yyyy-MM-dd")"
+                                            data-urun="@item.UrunCinsi"
+                                            data-birim="@item.Birim"
+                                            data-aciklama="@item.Aciklama"
+                                            data-vade="@(item.VadeTarihi?.ToString("yyyy-MM-dd"))"
+                                            data-miktar="@item.Miktar.ToString(CultureInfo.InvariantCulture)"
+                                            data-fiyat="@item.BirimFiyat.ToString(CultureInfo.InvariantCulture)"
+                                            data-tutar="@item.Tutar.ToString(CultureInfo.InvariantCulture)"
+                                            onclick="editTransaction(this)">
+                                        <i class="fas fa-pen"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" type="button" onclick="deleteTransaction(@item.Id)">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (Model.Bakiye < 0)
+{
+    <div class="modal fade" id="addDebtPlanModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-warning border-0">
+                    <h5 class="modal-title fw-bold text-dark">Borcu Odeme Takvimine Ekle</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form action="/Home/AddOdemePlani" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="cariId" value="@Model.Id">
+                    <div class="modal-body bg-light">
+                        <div class="mb-3">
+                            <label class="small fw-bold text-muted mb-1">Odeme Tarihi</label>
+                            <input type="date" class="form-control form-control-lg" name="vadeTarihi" value="@DateTime.Today.ToString("yyyy-MM-dd")" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="small fw-bold text-muted mb-1">Planlanacak Tutar</label>
+                            <input type="number" class="form-control form-control-lg" name="tutar" step="0.01" min="0.01" value="@Math.Abs(Model.Bakiye).ToString(CultureInfo.InvariantCulture)" required>
+                        </div>
+                        <div>
+                            <label class="small fw-bold text-muted mb-1">Not</label>
+                            <textarea class="form-control form-control-lg" name="aciklama" rows="2">Cari borcu icin odeme plani</textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button class="btn btn-warning text-dark fw-bold w-100" type="submit">Takvime Ekle</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="modal fade" id="saleModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-danger text-white border-0">
+                <h5 class="modal-title fw-bold">Satis Kaydi</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                        <label class="small fw-bold text-muted mb-1">Tarih</label>
+                        <input type="date" class="form-control form-control-lg" id="saleDate" value="@DateTime.Now.ToString("yyyy-MM-dd")">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="small fw-bold text-muted mb-1">Hazir Urun</label>
+                        <select id="saleItemSelect" class="form-select form-select-lg" onchange="applyReadyItemUnit()">
+                            <option value="">Urun secin</option>
+                            @foreach (var kalem in hazirKalemler)
+                            {
+                                <option value="@kalem.Ad">@kalem.Ad</option>
+                            }
+                        </select>
+                        <div class="form-text">Eklediginiz urunler sadece sizin hesabinizda gorunur.</div>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button class="btn btn-outline-danger w-100 fw-bold" type="button" onclick="openAddProductModal()">
+                            <i class="fas fa-plus me-1"></i> Urunu Ekle
+                        </button>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted mb-1">Birim</label>
+                        <select id="saleUnitSelect" class="form-select form-select-lg">
+                            @foreach (var birim in birimler)
+                            {
+                                <option value="@birim">@birim</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted mb-1">Miktar</label>
+                        <input type="number" id="saleQuantity" class="form-control form-control-lg" step="0.01" placeholder="Opsiyonel">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted mb-1">Birim Fiyat</label>
+                        <input type="number" id="saleUnitPrice" class="form-control form-control-lg" step="0.01" placeholder="Opsiyonel">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted mb-1">Toplam Fiyat</label>
+                        <input type="number" id="saleTotal" class="form-control form-control-lg" step="0.01" placeholder="Zorunlu">
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end mb-3">
+                    <button class="btn btn-danger fw-bold px-4" type="button" onclick="addSaleLine()">
+                        <i class="fas fa-plus me-1"></i> Listeye Ekle
+                    </button>
+                </div>
+
+                <div class="table-responsive bg-white rounded border" id="saleTableWrapper" style="display:none;">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Urun</th>
+                                <th class="text-end">Miktar</th>
+                                <th class="text-end">Birim Fiyat</th>
+                                <th class="text-end">Tutar</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="saleTableBody"></tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="3" class="text-end">Toplam</th>
+                                <th class="text-end fw-bold" id="saleGrandTotal">0.00 TL</th>
+                                <th></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button class="btn btn-danger w-100 fw-bold" type="button" onclick="saveSales()">Satislari Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addProductModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white border-0">
+                <h5 class="modal-title fw-bold">Hazir Urun Ekle</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <form id="addProductForm">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Urun Adi</label>
+                        <input class="form-control form-control-lg" name="ad" placeholder="Ornek: Ozel paket" required>
+                        <div class="form-text">Bu urunu sadece siz secersiniz; diger kullanicilara eklenmez.</div>
+                    </div>
+                    <div class="mb-0">
+                        <label class="small fw-bold text-muted mb-1">Varsayilan Birim</label>
+                        <select class="form-select form-select-lg" name="varsayilanBirim">
+                            @foreach (var birim in birimler)
+                            {
+                                <option value="@birim">@birim</option>
+                            }
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0">
+                <button class="btn btn-dark w-100 fw-bold" type="button" onclick="saveReadyProduct()">Urunu Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="purchaseModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-primary text-white border-0">
+                <h5 class="modal-title fw-bold">Alis Kaydi</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <form id="purchaseForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="CariId" value="@Model.Id">
+                    <input type="hidden" name="IslemTuru" value="Alis">
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Tarih</label>
+                        <input type="date" class="form-control form-control-lg" name="Tarih" value="@DateTime.Now.ToString("yyyy-MM-dd")">
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Alinan Urun</label>
+                        <input list="hazirKalemListesi" class="form-control form-control-lg" name="UrunCinsi" placeholder="Ne alindigini yazin veya secin" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="small fw-bold text-muted mb-1">Birim</label>
+                            <select class="form-select form-select-lg" name="Birim">
+                                @foreach (var birim in birimler)
+                                {
+                                    <option value="@birim">@birim</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="small fw-bold text-muted mb-1">Vade Tarihi</label>
+                            <input type="date" class="form-control form-control-lg" name="VadeTarihi" value="@DateTime.Now.AddDays(15).ToString("yyyy-MM-dd")">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="small fw-bold text-muted mb-1">Miktar</label>
+                            <input type="number" class="form-control form-control-lg" name="Miktar" id="purchaseQuantity" step="0.01" placeholder="Opsiyonel">
+                        </div>
+                        <div class="col-4">
+                            <label class="small fw-bold text-muted mb-1">Birim Fiyat</label>
+                            <input type="number" class="form-control form-control-lg" name="BirimFiyat" id="purchaseUnitPrice" step="0.01" placeholder="Opsiyonel">
+                        </div>
+                        <div class="col-4">
+                            <label class="small fw-bold text-muted mb-1">Toplam Tutar</label>
+                            <input type="number" class="form-control form-control-lg" name="Tutar" id="purchaseTotal" step="0.01" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Not</label>
+                        <textarea class="form-control form-control-lg" name="Aciklama" rows="2" placeholder="Isterseniz not ekleyin"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0">
+                <button class="btn btn-primary w-100 fw-bold" type="button" onclick="savePurchase()">Alisi Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="singleModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header text-white border-0" id="singleModalHeader">
+                <h5 class="modal-title fw-bold" id="singleModalTitle">Islem</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <form id="singleForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="CariId" value="@Model.Id">
+                    <input type="hidden" name="IslemTuru" id="singleType">
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Tarih</label>
+                        <input type="date" class="form-control form-control-lg" name="Tarih" value="@DateTime.Now.ToString("yyyy-MM-dd")">
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Aciklama</label>
+                        <input class="form-control form-control-lg" name="Aciklama" placeholder="Aciklama">
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Tutar</label>
+                        <input type="number" class="form-control form-control-lg" name="Tutar" step="0.01" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0">
+                <button class="btn w-100 fw-bold text-white" type="button" id="singleSaveButton" onclick="saveSingleTransaction()">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-secondary text-white border-0">
+                <h5 class="modal-title fw-bold">Hareket Duzenle</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <form id="editForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Id" id="editId">
+                    <input type="hidden" name="CariId" id="editCariId" value="@Model.Id">
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Tur</label>
+                        <select class="form-select form-select-lg" name="IslemTuru" id="editType">
+                            <option value="Satis">Satis</option>
+                            <option value="Alis">Alis</option>
+                            <option value="Tahsilat">Tahsilat</option>
+                            <option value="Odeme">Odeme</option>
+                            <option value="BorcEkle">Manuel Borc</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Tarih</label>
+                        <input type="date" class="form-control form-control-lg" name="Tarih" id="editDate">
+                    </div>
+
+                    <div id="editTradeSection">
+                        <div class="mb-3">
+                            <label class="small fw-bold text-muted mb-1">Kalem</label>
+                            <input list="hazirKalemListesi" class="form-control form-control-lg" name="UrunCinsi" id="editItemText" placeholder="Kalem adi">
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="small fw-bold text-muted mb-1">Birim</label>
+                                <select class="form-select form-select-lg" name="Birim" id="editUnit">
+                                    @foreach (var birim in birimler)
+                                    {
+                                        <option value="@birim">@birim</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-6" id="editDueWrap">
+                                <label class="small fw-bold text-muted mb-1">Vade Tarihi</label>
+                                <input type="date" class="form-control form-control-lg" name="VadeTarihi" id="editDueDate">
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-4">
+                                <label class="small fw-bold text-muted mb-1">Miktar</label>
+                                <input type="number" class="form-control form-control-lg" name="Miktar" id="editQuantity" step="0.01" placeholder="Opsiyonel">
+                            </div>
+                            <div class="col-4">
+                                <label class="small fw-bold text-muted mb-1">Birim Fiyat</label>
+                                <input type="number" class="form-control form-control-lg" name="BirimFiyat" id="editUnitPrice" step="0.01" placeholder="Opsiyonel">
+                            </div>
+                            <div class="col-4">
+                                <label class="small fw-bold text-muted mb-1">Toplam Tutar</label>
+                                <input type="number" class="form-control form-control-lg" name="Tutar" id="editTotal" step="0.01" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Not / Aciklama</label>
+                        <textarea class="form-control form-control-lg" name="Aciklama" id="editNoteText" rows="2" placeholder="Aciklama"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0">
+                <button class="btn btn-secondary w-100 fw-bold" type="button" onclick="saveEditTransaction()">Guncelle</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<datalist id="hazirKalemListesi">
+    @foreach (var kalem in hazirKalemler)
+    {
+        <option value="@kalem.Ad"></option>
+    }
+</datalist>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        const readyItems = @Html.Raw(hazirKalemJson);
+        const readyItemMap = Object.fromEntries(readyItems.map(item => [item.Ad.toLowerCase(), item.VarsayilanBirim || 'Adet']));
+        let saleLines = [];
+
+        function applyPrivacyMask() {
+            if (localStorage.getItem('privacyMode') !== 'true') return;
+
+            $('.money-mask').each(function () {
+                $(this).attr('data-raw', $(this).text());
+                $(this).text('*** TL');
+            });
+        }
+
+        $(document).ready(function () {
+            applyPrivacyMask();
+
+            $('#purchaseQuantity, #purchaseUnitPrice').on('input', syncPurchaseTotal);
+            $('#saleQuantity, #saleUnitPrice').on('input', syncSaleTotal);
+            $('#editQuantity, #editUnitPrice').on('input', syncEditTotal);
+            $('#editType').on('change', toggleEditFields);
+        });
+
+        function getReadyItemUnit(name) {
+            if (!name) return 'Adet';
+            return readyItemMap[name.toLowerCase()] || 'Adet';
+        }
+
+        function applyReadyItemUnit() {
+            const selected = $('#saleItemSelect').val();
+            $('#saleUnitSelect').val(getReadyItemUnit(selected));
+        }
+
+        function syncSaleTotal() {
+            const miktar = parseFloat($('#saleQuantity').val()) || 0;
+            const fiyat = parseFloat($('#saleUnitPrice').val()) || 0;
+            if (miktar > 0 && fiyat > 0) {
+                $('#saleTotal').val((miktar * fiyat).toFixed(2));
+            }
+        }
+
+        function syncPurchaseTotal() {
+            const miktar = parseFloat($('#purchaseQuantity').val()) || 0;
+            const fiyat = parseFloat($('#purchaseUnitPrice').val()) || 0;
+            if (miktar > 0 && fiyat > 0) {
+                $('#purchaseTotal').val((miktar * fiyat).toFixed(2));
+            }
+        }
+
+        function syncEditTotal() {
+            const type = $('#editType').val();
+            if (type !== 'Satis' && type !== 'Alis') return;
+
+            const miktar = parseFloat($('#editQuantity').val()) || 0;
+            const fiyat = parseFloat($('#editUnitPrice').val()) || 0;
+            if (miktar > 0 && fiyat > 0) {
+                $('#editTotal').val((miktar * fiyat).toFixed(2));
+            }
+        }
+
+        function openAddProductModal() {
+            $('#addProductForm')[0].reset();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('addProductModal')).show();
+        }
+
+        function saveReadyProduct() {
+            const form = $('#addProductForm');
+            if (!form[0].checkValidity()) {
+                form[0].reportValidity();
+                return;
+            }
+
+            $.post('/Home/AddHazirUrun', form.serialize(), function (res) {
+                if (!res.success) {
+                    Swal.fire('Hata', res.message, 'error');
+                    return;
+                }
+
+                const name = res.item.name;
+                const unit = res.item.unit || 'Adet';
+                readyItemMap[name.toLowerCase()] = unit;
+
+                if (!$('#saleItemSelect option').filter(function () { return $(this).val() === name; }).length) {
+                    $('#saleItemSelect').append(`<option value="${name}">${name}</option>`);
+                    $('#hazirKalemListesi').append(`<option value="${name}"></option>`);
+                }
+
+                $('#saleItemSelect').val(name);
+                $('#saleUnitSelect').val(unit);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('addProductModal')).hide();
+            });
+        }
+
+        function addSaleLine() {
+            const kalem = $('#saleItemSelect').val();
+            const birim = $('#saleUnitSelect').val();
+            const miktar = parseFloat($('#saleQuantity').val()) || 0;
+            let birimFiyat = parseFloat($('#saleUnitPrice').val()) || 0;
+            let tutar = parseFloat($('#saleTotal').val()) || 0;
+
+            if (miktar > 0 && birimFiyat > 0 && tutar <= 0) {
+                tutar = miktar * birimFiyat;
+            }
+
+            if (miktar > 0 && tutar > 0 && birimFiyat <= 0) {
+                birimFiyat = tutar / miktar;
+            }
+
+            if (!kalem || tutar <= 0) {
+                Swal.fire('Uyari', 'Hazir urun secip en az toplam fiyat girin.', 'warning');
+                return;
+            }
+
+            saleLines.push({
+                UrunCinsi: kalem,
+                Birim: birim,
+                Miktar: miktar,
+                BirimFiyat: birimFiyat,
+                Tutar: tutar
+            });
+
+            renderSaleLines();
+            $('#saleItemSelect').val('');
+            $('#saleQuantity').val('');
+            $('#saleUnitPrice').val('');
+            $('#saleTotal').val('');
+            $('#saleUnitSelect').val('Adet');
+        }
+
+        function removeSaleLine(index) {
+            saleLines.splice(index, 1);
+            renderSaleLines();
+        }
+
+        function renderSaleLines() {
+            const wrapper = $('#saleTableWrapper');
+            const body = $('#saleTableBody');
+            const totalCell = $('#saleGrandTotal');
+
+            if (saleLines.length === 0) {
+                wrapper.hide();
+                body.html('');
+                totalCell.text('0.00 TL');
+                return;
+            }
+
+            wrapper.show();
+            let total = 0;
+            let html = '';
+
+            saleLines.forEach((line, index) => {
+                total += line.Tutar;
+                const miktarText = line.Miktar > 0 ? `${line.Miktar.toFixed(2)} ${line.Birim}` : '-';
+                const birimFiyatText = line.BirimFiyat > 0 ? `${line.BirimFiyat.toFixed(2)} TL` : '-';
+
+                html += `<tr>
+                    <td>
+                        <div class="fw-semibold">${line.UrunCinsi}</div>
+                        <div class="small text-muted">${line.Birim}</div>
+                    </td>
+                    <td class="text-end">${miktarText}</td>
+                    <td class="text-end">${birimFiyatText}</td>
+                    <td class="text-end fw-bold">${line.Tutar.toFixed(2)} TL</td>
+                    <td class="text-end"><button class="btn btn-sm btn-outline-danger" type="button" onclick="removeSaleLine(${index})"><i class="fas fa-times"></i></button></td>
+                </tr>`;
+            });
+
+            body.html(html);
+            totalCell.text(total.toFixed(2) + ' TL');
+        }
+
+        function openSaleModal() {
+            saleLines = [];
+            renderSaleLines();
+            $('#saleDate').val('@DateTime.Now.ToString("yyyy-MM-dd")');
+            $('#saleItemSelect').val('');
+            $('#saleQuantity').val('');
+            $('#saleUnitPrice').val('');
+            $('#saleTotal').val('');
+            $('#saleUnitSelect').val('Adet');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('saleModal')).show();
+        }
+
+        function saveSales() {
+            if (saleLines.length === 0) {
+                Swal.fire('Uyari', 'Listeye en az bir satis kalemi ekleyin.', 'warning');
+                return;
+            }
+
+            const payload = saleLines.map(line => ({
+                CariId: @Model.Id,
+                IslemTuru: 'Satis',
+                Tarih: $('#saleDate').val(),
+                UrunCinsi: line.UrunCinsi,
+                Birim: line.Birim,
+                Miktar: line.Miktar,
+                BirimFiyat: line.BirimFiyat,
+                Tutar: line.Tutar,
+                Aciklama: ''
+            }));
+
+            $.ajax({
+                url: '/Home/AddCokluIslem',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                success: function (res) {
+                    if (res.success) {
+                        location.reload();
+                    } else {
+                        Swal.fire('Hata', res.message, 'error');
+                    }
+                }
+            });
+        }
+
+        function openPurchaseModal() {
+            $('#purchaseForm')[0].reset();
+            $('input[name="Tarih"]', '#purchaseForm').val('@DateTime.Now.ToString("yyyy-MM-dd")');
+            $('input[name="VadeTarihi"]', '#purchaseForm').val('@DateTime.Now.AddDays(15).ToString("yyyy-MM-dd")');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('purchaseModal')).show();
+        }
+
+        function savePurchase() {
+            const form = $('#purchaseForm');
+            if (!form[0].checkValidity()) {
+                form[0].reportValidity();
+                return;
+            }
+
+            const data = {};
+            new FormData(form[0]).forEach((value, key) => {
+                data[key] = ['Miktar', 'BirimFiyat', 'Tutar'].includes(key)
+                    ? value.toString().replace('.', ',')
+                    : value;
+            });
+
+            $.post('/Home/AddIslem', data, function (res) {
+                if (res.success) {
+                    location.reload();
+                } else {
+                    Swal.fire('Hata', res.message, 'error');
+                }
+            });
+        }
+
+        function openSingleModal(type) {
+            $('#singleForm')[0].reset();
+            $('#singleType').val(type);
+            $('input[name="Tarih"]', '#singleForm').val('@DateTime.Now.ToString("yyyy-MM-dd")');
+
+            const header = $('#singleModalHeader');
+            const title = $('#singleModalTitle');
+            const button = $('#singleSaveButton');
+
+            if (type === 'Tahsilat') {
+                header.attr('class', 'modal-header bg-success text-white border-0');
+                title.text('Tahsilat Kaydi');
+                button.attr('class', 'btn btn-success w-100 fw-bold text-white');
+            } else if (type === 'Odeme') {
+                header.attr('class', 'modal-header bg-warning text-dark border-0');
+                title.text('Odeme Kaydi');
+                button.attr('class', 'btn btn-warning w-100 fw-bold text-dark');
+            } else {
+                header.attr('class', 'modal-header bg-secondary text-white border-0');
+                title.text('Manuel Borc Kaydi');
+                button.attr('class', 'btn btn-secondary w-100 fw-bold text-white');
+            }
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('singleModal')).show();
+        }
+
+        function saveSingleTransaction() {
+            const form = $('#singleForm');
+            if (!form[0].checkValidity()) {
+                form[0].reportValidity();
+                return;
+            }
+
+            const data = {};
+            new FormData(form[0]).forEach((value, key) => {
+                data[key] = key === 'Tutar' ? value.toString().replace('.', ',') : value;
+            });
+
+            $.post('/Home/AddIslem', data, function (res) {
+                if (res.success) {
+                    location.reload();
+                } else {
+                    Swal.fire('Hata', res.message, 'error');
+                }
+            });
+        }
+
+        function editTransaction(button) {
+            const element = $(button);
+            $('#editId').val(element.data('id'));
+            $('#editCariId').val(element.data('cariid'));
+            $('#editType').val(element.data('tur'));
+            $('#editDate').val(element.data('tarih'));
+            $('#editItemText').val(element.data('urun'));
+            $('#editUnit').val(element.data('birim') || getReadyItemUnit(element.data('urun')));
+            $('#editNoteText').val(element.data('aciklama'));
+            $('#editDueDate').val(element.data('vade'));
+            $('#editQuantity').val(element.data('miktar'));
+            $('#editUnitPrice').val(element.data('fiyat'));
+            $('#editTotal').val(element.data('tutar'));
+
+            toggleEditFields();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('editModal')).show();
+        }
+
+        function toggleEditFields() {
+            const type = $('#editType').val();
+            const isTrade = type === 'Satis' || type === 'Alis';
+            $('#editTradeSection').toggle(isTrade);
+            $('#editDueWrap').toggle(type === 'Alis');
+
+            if (!isTrade) {
+                $('#editItemText').val('');
+                $('#editUnit').val('Adet');
+                $('#editQuantity').val('0');
+                $('#editUnitPrice').val('0');
+                $('#editDueDate').val('');
+            }
+        }
+
+        function saveEditTransaction() {
+            const form = $('#editForm');
+            const type = $('#editType').val();
+
+            if (type !== 'Satis' && type !== 'Alis') {
+                $('#editItemText').val('');
+                $('#editUnit').val('');
+                $('#editQuantity').val('0');
+                $('#editUnitPrice').val('0');
+            }
+
+            if (type !== 'Alis') {
+                $('#editDueDate').val('');
+            }
+
+            if (!form[0].checkValidity()) {
+                form[0].reportValidity();
+                return;
+            }
+
+            const data = {};
+            new FormData(form[0]).forEach((value, key) => {
+                data[key] = ['Miktar', 'BirimFiyat', 'Tutar'].includes(key)
+                    ? value.toString().replace('.', ',')
+                    : value;
+            });
+
+            $.post('/Home/UpdateIslem', data, function (res) {
+                if (res.success) {
+                    location.reload();
+                } else {
+                    Swal.fire('Hata', res.message, 'error');
+                }
+            });
+        }
+
+        function deleteTransaction(id) {
+            Swal.fire({
+                title: 'Hareket silinsin mi?',
+                text: 'Bu islem geri alinamaz.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                confirmButtonText: 'Sil',
+                cancelButtonText: 'Vazgec'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                $.post('/Home/DeleteIslem', { id: id }, function (res) {
+                    if (res.success) {
+                        location.reload();
+                    } else {
+                        Swal.fire('Hata', res.message, 'error');
+                    }
+                });
+            });
+        }
+    </script>
+    <style>
+        .print-only {
+            display: none;
+        }
+
+        .cari-detail-shell {
+            display: grid;
+            gap: 18px;
+            margin-bottom: 18px;
+        }
+
+        .cari-hero {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 18px;
+            align-items: center;
+            padding: 22px;
+            border: 1px solid rgba(15, 118, 110, .14);
+            border-radius: 8px;
+            background:
+                linear-gradient(135deg, rgba(15, 118, 110, .08), rgba(245, 158, 11, .08)),
+                #fff;
+            box-shadow: 0 18px 40px rgba(17, 24, 39, .06);
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            margin-bottom: 10px;
+            color: #64748b;
+            font-weight: 800;
+            text-decoration: none;
+        }
+
+        .back-link:hover {
+            color: #0f766e;
+        }
+
+        .cari-title {
+            margin: 0;
+            color: #10201f;
+            font-size: clamp(1.7rem, 4vw, 2.55rem);
+            font-weight: 950;
+            line-height: 1.05;
+        }
+
+        .cari-type {
+            display: inline-flex;
+            align-items: center;
+            min-height: 28px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #10201f;
+            color: #fff;
+            font-size: .82rem;
+            font-weight: 850;
+        }
+
+        .cari-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 18px;
+            margin-top: 12px;
+            color: #64748b;
+            font-weight: 650;
+        }
+
+        .cari-hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .cari-summary-panel {
+            display: grid;
+            grid-template-columns: minmax(240px, .85fr) minmax(0, 1.15fr);
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
+        }
+
+        .cari-summary-panel.net-only {
+            grid-template-columns: 1fr;
+        }
+
+        .balance-focus {
+            display: grid;
+            align-content: center;
+            min-height: 152px;
+            padding: 22px;
+            background: #10201f;
+            color: #fff;
+            text-align: center;
+        }
+
+        .balance-focus span,
+        .balance-focus small,
+        .summary-metrics span {
+            color: rgba(255, 255, 255, .68);
+            font-size: .78rem;
+            font-weight: 850;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+
+        .balance-focus strong {
+            display: block;
+            margin: 5px 0;
+            font-size: clamp(2rem, 5vw, 3.1rem);
+            font-weight: 950;
+            line-height: 1;
+        }
+
+        .balance-focus.is-debt strong {
+            color: #fecaca;
+        }
+
+        .balance-focus.is-credit strong {
+            color: #bbf7d0;
+        }
+
+        .summary-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .summary-metrics > div {
+            display: grid;
+            align-content: center;
+            min-height: 142px;
+            padding: 20px;
+            border-left: 1px solid #e2e8f0;
+        }
+
+        .summary-metrics span {
+            color: #64748b;
+        }
+
+        .summary-metrics strong {
+            display: block;
+            margin-top: 8px;
+            color: #111827;
+            font-size: clamp(1.25rem, 2.2vw, 1.7rem);
+            font-weight: 950;
+            line-height: 1.15;
+        }
+
+        .quick-actions .btn {
+            border-radius: 8px;
+            min-height: 74px;
+        }
+
+        .movement-panel {
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
+        }
+
+        .movement-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 20px 22px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #fbfefd;
+        }
+
+        .movement-header h5 {
+            margin: 0;
+            color: #10201f;
+            font-size: 1.15rem;
+            font-weight: 950;
+        }
+
+        .movement-header p {
+            margin: 4px 0 0;
+            color: #64748b;
+        }
+
+        .movement-header > span {
+            flex: 0 0 auto;
+            padding: 7px 10px;
+            border-radius: 999px;
+            background: #f0fdfa;
+            color: #0f766e;
+            font-weight: 850;
+        }
+
+        .movement-table {
+            --bs-table-bg: #fff;
+        }
+
+        .movement-table thead th {
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #64748b;
+            font-size: .76rem;
+            font-weight: 900;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .movement-table tbody tr {
+            transition: background .18s ease;
+        }
+
+        .movement-table tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .movement-table td {
+            border-color: #edf2f7;
+            padding-block: 14px;
+        }
+
+        .date-cell {
+            color: #334155;
+            font-weight: 850;
+            white-space: nowrap;
+        }
+
+        .movement-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 86px;
+            padding: 6px 9px;
+            border-radius: 999px;
+            font-size: .78rem;
+            font-weight: 900;
+            white-space: nowrap;
+        }
+
+        .type-sale { background: #fee2e2; color: #b91c1c; }
+        .type-purchase { background: #dbeafe; color: #1d4ed8; }
+        .type-collection { background: #dcfce7; color: #047857; }
+        .type-payment { background: #fef3c7; color: #92400e; }
+        .type-manual { background: #e5e7eb; color: #374151; }
+
+        .movement-title {
+            color: #111827;
+            font-weight: 900;
+        }
+
+        .movement-description {
+            margin-top: 3px;
+            color: #64748b;
+            font-size: .92rem;
+            font-weight: 650;
+        }
+
+        .movement-sub {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 5px;
+        }
+
+        .movement-sub span {
+            display: inline-flex;
+            align-items: center;
+            min-height: 24px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #64748b;
+            font-size: .78rem;
+            font-weight: 750;
+        }
+
+        .empty-state {
+            padding: 54px 20px !important;
+            text-align: center;
+            color: #64748b;
+        }
+
+        .empty-state i,
+        .empty-state strong,
+        .empty-state span {
+            display: block;
+        }
+
+        .empty-state i {
+            margin-bottom: 10px;
+            color: #0f766e;
+            font-size: 2rem;
+        }
+
+        .empty-state strong {
+            color: #10201f;
+            font-size: 1.1rem;
+        }
+
+        @@media (max-width: 991px) {
+            .cari-hero,
+            .cari-summary-panel {
+                grid-template-columns: 1fr;
+            }
+
+            .cari-hero-actions {
+                justify-content: flex-start;
+            }
+
+            .summary-metrics {
+                grid-template-columns: 1fr;
+            }
+
+            .summary-metrics > div {
+                min-height: auto;
+                border-left: 0;
+                border-top: 1px solid #e2e8f0;
+            }
+
+            .movement-header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+
+        @@media (max-width: 575px) {
+            .cari-hero,
+            .balance-focus,
+            .movement-header {
+                padding: 18px;
+            }
+
+            .quick-actions .btn {
+                min-height: 66px;
+                padding-block: 12px !important;
+            }
+
+            .movement-panel .table-responsive {
+                overflow-x: visible;
+            }
+
+            .movement-table,
+            .movement-table tbody,
+            .movement-table tr,
+            .movement-table td {
+                display: block;
+                width: 100%;
+            }
+
+            .movement-table thead {
+                display: none;
+            }
+
+            .movement-table tbody {
+                padding: 12px;
+                background: #f8fafc;
+            }
+
+            .movement-table tbody tr {
+                margin-bottom: 12px;
+                overflow: hidden;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                background: #fff;
+                box-shadow: 0 8px 22px rgba(15, 23, 42, .06);
+            }
+
+            .movement-table tbody tr:last-child {
+                margin-bottom: 0;
+            }
+
+            .movement-table td {
+                display: grid;
+                grid-template-columns: minmax(100px, 38%) minmax(0, 1fr);
+                align-items: start;
+                gap: 10px;
+                padding: 10px 12px;
+                border-color: #edf2f7;
+                text-align: left !important;
+                white-space: normal;
+            }
+
+            .movement-table td::before {
+                content: attr(data-label);
+                color: #64748b;
+                font-size: .72rem;
+                font-weight: 900;
+                letter-spacing: .03em;
+                text-transform: uppercase;
+            }
+
+            .movement-table td[data-label="Detay"] {
+                grid-template-columns: 1fr;
+            }
+
+            .movement-table td[data-label="Detay"]::before {
+                margin-bottom: -4px;
+            }
+
+            .movement-table td[data-label="Islem"]:last-child {
+                display: flex;
+                justify-content: flex-end;
+                gap: 8px;
+            }
+
+            .movement-table td[data-label="Islem"]:last-child::before {
+                margin-right: auto;
+            }
+
+            .movement-table td[data-label="Islem"]:last-child .btn {
+                width: 42px;
+                height: 38px;
+            }
+
+            .movement-badge {
+                min-width: auto;
+                width: fit-content;
+            }
+        }
+
+        @@media print {
+            @@page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+
+            body {
+                background: #fff !important;
+                color: #111827 !important;
+                font-family: Arial, Helvetica, sans-serif !important;
+                font-size: 10px;
+            }
+
+            .sidebar,
+            .topbar-mobile,
+            .d-print-none,
+            .modal,
+            .modal-backdrop,
+            #keyboard-container {
+                display: none !important;
+            }
+
+            .main-content {
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+            }
+
+            .card {
+                box-shadow: none !important;
+            }
+
+            .print-only {
+                display: block !important;
+            }
+
+            #printArea {
+                width: 100%;
+            }
+
+            .statement-sheet {
+                background: #fff;
+            }
+
+            .statement-top {
+                align-items: flex-start;
+                border-bottom: 2px solid #111827;
+                display: flex;
+                justify-content: space-between;
+                gap: 16px;
+                padding-bottom: 12px;
+            }
+
+            .statement-brand {
+                color: #0f766e;
+                font-size: 20px;
+                font-weight: 800;
+                letter-spacing: 0;
+                line-height: 1;
+                margin-bottom: 5px;
+            }
+
+            .statement-title {
+                font-size: 16px;
+                font-weight: 800;
+                line-height: 1.2;
+            }
+
+            .statement-muted {
+                color: #4b5563;
+                font-size: 10px;
+                margin-top: 4px;
+            }
+
+            .statement-status {
+                border: 1px solid #d1d5db;
+                min-width: 150px;
+                padding: 8px 10px;
+                text-align: right;
+            }
+
+            .statement-status span,
+            .statement-status small,
+            .statement-customer span {
+                color: #4b5563;
+                display: block;
+                font-size: 9px;
+                font-weight: 700;
+                text-transform: uppercase;
+            }
+
+            .statement-status strong {
+                display: block;
+                font-size: 16px;
+                line-height: 1.15;
+                margin: 3px 0;
+            }
+
+            .statement-status.debt strong,
+            .amount-debt {
+                color: #b91c1c !important;
+            }
+
+            .statement-status.credit strong,
+            .amount-credit {
+                color: #047857 !important;
+            }
+
+            .statement-customer {
+                display: grid;
+                gap: 0;
+                margin-top: 10px;
+            }
+
+            .statement-customer {
+                border: 1px solid #d1d5db;
+                grid-template-columns: 1.2fr .7fr .8fr 1.8fr;
+            }
+
+            .statement-customer > div {
+                border-right: 1px solid #d1d5db;
+                min-height: 46px;
+                padding: 7px 8px;
+            }
+
+            .statement-customer > div:last-child {
+                border-right: 0;
+            }
+
+            .statement-customer strong {
+                color: #111827;
+                display: block;
+                font-size: 11px;
+                line-height: 1.25;
+                margin-top: 4px;
+                word-break: break-word;
+            }
+
+            .statement-table {
+                border-collapse: collapse;
+                margin-top: 12px;
+                table-layout: fixed;
+                width: 100%;
+            }
+
+            .statement-table thead {
+                display: table-header-group;
+            }
+
+            .statement-table tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+
+            .statement-table th {
+                background: #111827 !important;
+                border: 1px solid #111827;
+                color: #fff !important;
+                font-size: 8.5px;
+                font-weight: 800;
+                padding: 6px 5px;
+                text-transform: uppercase;
+            }
+
+            .statement-table td {
+                border: 1px solid #d1d5db;
+                font-size: 8.8px;
+                padding: 6px 5px;
+                vertical-align: top;
+                word-break: break-word;
+            }
+
+            .statement-table td strong {
+                display: block;
+                font-size: 9.2px;
+                line-height: 1.2;
+            }
+
+            .statement-table td small {
+                color: #4b5563;
+                display: block;
+                font-size: 8px;
+                line-height: 1.2;
+                margin-top: 2px;
+            }
+
+            .statement-table tbody tr:nth-child(even) td {
+                background: #f9fafb !important;
+            }
+
+            .statement-table th:nth-child(1) { width: 8%; }
+            .statement-table th:nth-child(2) { width: 8%; }
+            .statement-table th:nth-child(3) { width: 16%; }
+            .statement-table th:nth-child(4) { width: 16%; }
+            .statement-table th:nth-child(5) { width: 8%; }
+            .statement-table th:nth-child(6) { width: 9%; }
+            .statement-table th:nth-child(7) { width: 10%; }
+            .statement-table th:nth-child(8) { width: 10%; }
+            .statement-table th:nth-child(9) { width: 7%; }
+            .statement-table th:nth-child(10) { width: 8%; }
+
+            .text-end {
+                text-align: right !important;
+            }
+
+            .statement-balance {
+                font-weight: 800;
+            }
+
+            .statement-empty {
+                color: #6b7280;
+                padding: 18px !important;
+                text-align: center;
+            }
+
+            .statement-footer {
+                align-items: flex-end;
+                display: flex;
+                justify-content: space-between;
+                gap: 18px;
+                margin-top: 16px;
+            }
+
+            .statement-footer div:first-child {
+                color: #374151;
+                font-size: 9px;
+                line-height: 1.35;
+                max-width: 65%;
+            }
+
+            .statement-footer strong,
+            .statement-footer span {
+                display: block;
+            }
+
+            .statement-signature {
+                border-top: 1px solid #111827;
+                min-width: 150px;
+                padding-top: 6px;
+                text-align: center;
+            }
+        }
+    </style>
+}

@@ -1,0 +1,222 @@
+using ksp1.Models;
+using ksp1.Hubs;
+using ksp1.Services;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using System.Threading.RateLimiting;
+
+var builder = WebApplication.CreateBuilder(args);
+var secureCookiePolicy = builder.Environment.IsDevelopment()
+    ? CookieSecurePolicy.SameAsRequest
+    : CookieSecurePolicy.Always;
+builder.Services.AddHttpClient();
+builder.Services.AddSignalR();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context =>
+    {
+        var key = context.Connection.RemoteIpAddress?.ToString()
+            ?? context.Request.Headers.Host.ToString()
+            ?? "anonymous";
+
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 8,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
+});
+
+builder.Services.AddControllersWithViews()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = null;
+        options.JsonSerializerOptions.WriteIndented = true;
+    });
+
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromHours(12);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = secureCookiePolicy;
+});
+
+var defaultConnection = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(defaultConnection))
+{
+    throw new InvalidOperationException("ConnectionStrings:DefaultConnection ayarlanmadan uygulama baslatilamaz.");
+}
+
+builder.Services.AddDbContext<Context>(options =>
+    options.UseSqlServer(defaultConnection));
+
+builder.Services.AddSingleton<IRabbitMqPublisher, RabbitMqPublisher>();
+builder.Services.AddSingleton<IAdminMessageStore, FileAdminMessageStore>();
+builder.Services.AddScoped<IRealtimeEventService, RealtimeEventService>();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = secureCookiePolicy;
+});
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("CaricepCors", policyBuilder =>
+    {
+        var configuredOrigins = builder.Configuration
+            .GetSection("Security:AllowedCorsOrigins")
+            .Get<string[]>()?
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .ToArray() ?? Array.Empty<string>();
+
+        if (configuredOrigins.Length > 0)
+        {
+            policyBuilder
+                .WithOrigins(configuredOrigins)
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                .AllowCredentials();
+        }
+        else
+        {
+            policyBuilder
+                .WithOrigins("https://caricep.com.tr", "https://www.caricep.com.tr")
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                .AllowCredentials();
+        }
+    });
+});
+
+var keysFolder = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "Keys");
+Directory.CreateDirectory(keysFolder);
+
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(keysFolder))
+    .SetApplicationName("Caricep");
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/giris";
+        options.AccessDeniedPath = "/giris";
+        options.ExpireTimeSpan = TimeSpan.FromDays(30);
+        options.SlidingExpiration = true;
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = secureCookiePolicy;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api"))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            }
+
+            context.Response.Redirect(context.RedirectUri);
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api"))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            }
+
+            context.Response.Redirect(context.RedirectUri);
+            return Task.CompletedTask;
+        };
+    });
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.UseStaticFiles();
+
+app.UseRouting();
+
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value;
+
+    if (string.Equals(path, "/Login/Login", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.Redirect("/giris", permanent: true);
+        return;
+    }
+
+    if (string.Equals(path, "/Login/Register", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.Redirect("/kayit", permanent: true);
+        return;
+    }
+
+    if (path?.StartsWith("/Login/", StringComparison.OrdinalIgnoreCase) == true)
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    await next();
+});
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
+    context.Response.Headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
+    context.Response.Headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (context.Request.Path.StartsWithSegments("/giris") || context.Request.Path.StartsWithSegments("/kayit"))
+    {
+        context.Response.Headers.TryAdd("Cache-Control", "no-store, no-cache, max-age=0");
+        context.Response.Headers.TryAdd("Pragma", "no-cache");
+    }
+
+    if (!context.Response.Headers.ContainsKey("Content-Security-Policy"))
+    {
+        context.Response.Headers.Append(
+            "Content-Security-Policy",
+            "default-src 'self'; " +
+            "script-src 'self' 'unsafe-inline' https://code.jquery.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
+            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
+            "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; " +
+            "img-src 'self' data: blob:; " +
+            "connect-src 'self' wss: https://caricep.com.tr https://www.caricep.com.tr; " +
+            "frame-ancestors 'none'; " +
+            "base-uri 'self'; " +
+            "form-action 'self'");
+    }
+
+    await next();
+});
+app.UseCors("CaricepCors");
+app.UseRateLimiter();
+app.UseSession();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapHub<NotificationHub>("/notificationHub");
+app.MapHub<AppEventHub>("/hubs/app-events");
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Marketing}/{action=Index}/{id?}");
+
+app.Run();

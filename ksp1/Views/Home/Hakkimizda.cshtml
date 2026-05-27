@@ -1,0 +1,125 @@
+@{
+    ViewData["Title"] = "Hakkimizda";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="about-hero mb-4">
+    <div>
+        <div class="small text-uppercase text-muted fw-bold mb-2">Caricep</div>
+        <h3 class="fw-bold mb-1">Hakkimizda</h3>
+        <small class="text-muted">Caricep'i kimin gelistirdigini ve nasil ulasabileceginizi buradan gorebilirsiniz.</small>
+    </div>
+    <a href="/Messages/Send" class="btn btn-dark rounded-pill px-3">
+        <i class="fas fa-paper-plane me-2"></i>Admine Mesaj
+    </a>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-7">
+        <div class="card border-0 shadow-sm about-card h-100">
+            <div class="card-body p-4">
+                <div class="about-mark mb-3">EK</div>
+                <div class="small text-uppercase text-muted fw-bold mb-2">Kurucu / Gelistirici</div>
+                <h2 class="fw-bold mb-3">Emre Kasap</h2>
+                <p class="text-muted mb-3">
+                    Caricep, bilgisayar muhendisligi bakisiyla esnafin, kucuk isletmelerin ve cariyle calisan herkesin
+                    gunluk borc-alacak takibini daha pratik, mobil ve anlasilir hale getirmek icin gelistirildi.
+                </p>
+                <p class="text-muted mb-0">
+                    Amacimiz; musterileri, tedarikcileri, satislari, tahsilatlari ve odeme planlarini tek ekranda sade
+                    sekilde takip edilebilir yapmak.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="card border-0 shadow-sm about-card h-100">
+            <div class="card-body p-4">
+                <div class="small text-uppercase text-muted fw-bold mb-2">Iletisim</div>
+                <h4 class="fw-bold mb-3">Mesaj, oneri ve destek</h4>
+                <div class="contact-list">
+                    <a href="tel:+905445618871">
+                        <i class="fas fa-phone"></i>
+                        <span>0544 561 88 71</span>
+                    </a>
+                    <a href="https://www.instagram.com/caricep.com.tr/" target="_blank" rel="noopener">
+                        <i class="fab fa-instagram"></i>
+                        <span>@@caricep.com.tr DM</span>
+                    </a>
+                    <a href="/Messages/Send">
+                        <i class="fas fa-message"></i>
+                        <span>Uygulama icinden admine mesaj gonder</span>
+                    </a>
+                </div>
+                <div class="alert alert-info border-0 mt-4 mb-0">
+                    Sikayet, oneriler ve geri donusler icin telefonla veya Instagram DM uzerinden ulasabilirsiniz.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .about-hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 22px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
+    }
+
+    .about-card {
+        border-radius: 8px;
+    }
+
+    .about-mark {
+        width: 58px;
+        height: 58px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        background: #10201f;
+        color: #fff;
+        font-weight: 950;
+        font-size: 1.2rem;
+    }
+
+    .contact-list {
+        display: grid;
+        gap: 10px;
+    }
+
+    .contact-list a {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        color: #111827;
+        background: #fff;
+        text-decoration: none;
+        font-weight: 800;
+    }
+
+    .contact-list i {
+        width: 36px;
+        height: 36px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        background: #eff6ff;
+        color: #2563eb;
+    }
+
+    @@media (max-width: 768px) {
+        .about-hero {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+    }
+</style>

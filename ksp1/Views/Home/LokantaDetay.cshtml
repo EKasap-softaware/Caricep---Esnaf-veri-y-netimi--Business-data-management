@@ -1,0 +1,129 @@
+﻿@model ksp1.Models.Cari
+@{
+    ViewData["Title"] = Model.Ad; Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="row mb-4">
+    <div class="col-md-8">
+        <a href="/Home/Lokantalar" class="text-decoration-none text-muted"><i class="fas fa-arrow-left"></i> Geri</a>
+        <h2 class="fw-bold text-dark">@Model.Ad</h2>
+        <span class="badge bg-primary">@Model.Tip</span> <span class="text-muted ms-2"><i class="fas fa-phone"></i> @Model.Telefon</span>
+    </div>
+    <div class="col-md-4 text-end">
+        <div class="card bg-danger text-white shadow-sm">
+            <div class="card-body p-2 px-3">
+                <small class="opacity-75">Güncel Bakiye</small>
+                <h3 class="mb-0 fw-bold">@Model.Bakiye.ToString("N2") ₺</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex gap-2 mb-3">
+    <button class="btn btn-success flex-fill" onclick="openSatis()"><i class="fas fa-plus"></i> Satış Ekle (Et Ver)</button>
+    <button class="btn btn-warning flex-fill" onclick="openTahsilat()"><i class="fas fa-money-bill"></i> Tahsilat Al</button>
+</div>
+
+<div class="card shadow border-0">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr><th>Tarih</th><th>İşlem</th><th>Ürün</th><th>Miktar</th><th>Tutar</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var islem in Model.Islemler)
+                {
+                    <tr>
+                        <td>@islem.Tarih.ToString("dd.MM.yyyy")</td>
+                        <td>
+                            @if (islem.IslemTuru == "Satis")
+                            {
+                                <span class="badge bg-danger">Satış</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">Tahsilat</span>
+                            }
+                        </td>
+                        <td>@islem.UrunCinsi</td>
+                        <td>@(islem.Miktar > 0 ? islem.Miktar + " Kg" : "-")</td>
+                        <td class="fw-bold @(islem.IslemTuru=="Satis" ? "text-danger":"text-success")">
+                            @(islem.IslemTuru == "Satis" ? "-" : "+") @islem.Tutar.ToString("N2") ₺
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="modalSatis">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white"><h5>Satış Ekle</h5></div>
+            <div class="modal-body">
+                <form id="formSatis">
+                    <input type="hidden" name="CariId" value="@Model.Id">
+                    <input type="hidden" name="IslemTuru" value="Satis">
+                    <div class="mb-2"><label>Tarih</label><input type="date" name="Tarih" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd")"></div>
+                    <div class="mb-2">
+                        <label>Ürün</label>
+                        <select name="UrunCinsi" class="form-select">
+                            <option>Dana Kıyma</option>
+                            <option>Dana Kuşbaşı</option>
+                            <option>Kuzu But</option>
+                            <option>Kuzu Karkas</option>
+                        </select>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6"><input type="number" id="sKilo" name="Miktar" class="form-control" placeholder="Kilo" step="0.01"></div>
+                        <div class="col-6"><input type="number" id="sFiyat" name="BirimFiyat" class="form-control" placeholder="Birim Fiyat" step="0.01"></div>
+                        <div class="col-12"><input type="number" id="sTutar" name="Tutar" class="form-control fw-bold text-danger" placeholder="Toplam" readonly></div>
+                    </div>
+                    <button type="button" class="btn btn-success w-100 mt-3" onclick="saveIslem('formSatis')">Kaydet</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalTahsilat">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header bg-warning"><h5>Tahsilat Al</h5></div>
+            <div class="modal-body">
+                <form id="formTahsilat">
+                    <input type="hidden" name="CariId" value="@Model.Id">
+                    <input type="hidden" name="IslemTuru" value="Tahsilat">
+                    <div class="mb-2"><label>Tarih</label><input type="date" name="Tarih" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd")"></div>
+                    <div class="mb-2"><label>Tutar</label><input type="number" name="Tutar" class="form-control fw-bold" step="0.01"></div>
+                    <div class="mb-2"><input name="Aciklama" class="form-control" placeholder="Açıklama (Opsiyonel)"></div>
+                    <button type="button" class="btn btn-warning w-100 mt-2" onclick="saveIslem('formTahsilat')">Tahsil Et</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    $('#sKilo, #sFiyat').on('input', function() { $('#sTutar').val((($('#sKilo').val()||0) * ($('#sFiyat').val()||0)).toFixed(2)); });
+
+    function openSatis() { $('#modalSatis').modal('show'); }
+    function openTahsilat() { $('#modalTahsilat').modal('show'); }
+
+    function saveIslem(formId) {
+        // Nokta/Virgül düzeltmesi
+        var formData = new FormData(document.getElementById(formId));
+        var data = {};
+        formData.forEach((v, k) => {
+            if(['Miktar','BirimFiyat','Tutar'].includes(k)) data[k] = v.toString().replace('.', ',');
+            else data[k] = v;
+        });
+
+        $.post('/Home/AddIslem', data, function(res){
+            if(res.success) location.reload();
+            else Swal.fire('Hata', res.message, 'error');
+        });
+    }
+</script>

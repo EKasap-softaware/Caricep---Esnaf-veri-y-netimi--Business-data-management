@@ -1,0 +1,54 @@
+﻿@model List<ksp1.Models.Cari>
+@{
+    ViewData["Title"] = "Alanya Bölgesi"; Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold text-purple" style="color: #6610f2;"><i class="fas fa-truck me-2"></i>Alanya (Karkas Sevkiyat)</h3>
+    <button class="btn btn-outline-primary" onclick="$('#modalCari').modal('show')"><i class="fas fa-plus"></i> Yeni Alanya Müşterisi</button>
+</div>
+
+<div class="card shadow border-0">
+    <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="bg-dark text-white">
+                <tr><th>Müşteri</th><th>Son İşlem</th><th>Bakiye</th><th class="text-end">İşlem</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var x in Model)
+                {
+                        <tr>
+                            <td class="fw-bold">@x.Ad <br><small class="fw-normal text-muted">@x.Telefon</small></td>
+                            <td>@(x.Islemler?.FirstOrDefault()?.Tarih.ToString("dd.MM.yyyy") ?? "-")</td>
+                            <td class="text-danger fw-bold">@x.Alacak.ToString("N2") ₺</td>
+                            <td class="text-end">
+                                <a href="/Home/LokantaDetay/@x.Id" class="btn btn-sm btn-light border">Detay</a>
+                            </td>
+                        </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCari">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5>Yeni Alanya Müşterisi</h5></div>
+            <div class="modal-body">
+                <form id="formCari">
+                    <input type="hidden" name="Tip" value="Alanya">
+                    <div class="mb-2"><input name="Ad" class="form-control" placeholder="Ad Soyad" required></div>
+                    <div class="mb-2"><input name="Telefon" class="form-control" placeholder="Telefon"></div>
+                    <button type="button" class="btn btn-success w-100" onclick="save()">Kaydet</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function save() {
+        $.post('/Home/AddCari', $('#formCari').serialize(), function(res){ if(res.success) location.reload(); });
+    }
+</script>

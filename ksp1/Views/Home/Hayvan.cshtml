@@ -1,0 +1,263 @@
+﻿@model List<ksp1.Models.Hayvann>
+@{
+    ViewData["Title"] = "Stok Yönetimi";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+
+    var tedarikciler = ViewBag.Tedarikciler as List<ksp1.Models.Cari> ?? new List<ksp1.Models.Cari>();
+}
+
+<div class="row align-items-center mb-4">
+    <div class="col-md-6">
+        <h3 class="fw-bold text-dark mb-0"><i class="fas fa-cow text-success me-2"></i>Stok Takibi</h3>
+        <small class="text-muted">Hayvan girişleri ve maliyet yönetimi</small>
+    </div>
+    <div class="col-md-6 text-md-end mt-3 mt-md-0">
+        <button class="btn btn-success shadow-sm rounded-pill px-4 fw-bold" onclick="openModal()">
+            <i class="fas fa-plus me-2"></i>YENİ STOK GİRİŞİ
+        </button>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm bg-success bg-opacity-10">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <h6 class="text-success fw-bold small text-uppercase mb-1">Toplam Stok</h6>
+                    <h3 class="fw-bold text-dark mb-0">@Model.Sum(x => x.Kilo).ToString("N2") <small class="fs-6 text-muted">KG</small></h3>
+                </div>
+                <i class="fas fa-weight-hanging fa-2x text-success opacity-50"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm bg-danger bg-opacity-10">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <h6 class="text-danger fw-bold small text-uppercase mb-1">Toplam Maliyet</h6>
+                    <h3 class="fw-bold text-dark mb-0">₺@Model.Sum(x => x.Kilo * x.AlisFiyati).ToString("N2")</h3>
+                </div>
+                <i class="fas fa-coins fa-2x text-danger opacity-50"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow border-0">
+    <div class="card-body p-0 table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th class="ps-4">Tarih</th>
+                    <th>Tedarikçi (Köylü)</th>
+                    <th>Cins</th>
+                    <th>Kilo</th>
+                    <th>Alış Birim</th>
+                    <th>Toplam Maliyet</th>
+                    <th class="text-end pe-4"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var x in Model)
+                {
+                    <tr>
+                        <td class="ps-4 text-muted">@x.Tarih.ToString("dd.MM.yyyy")</td>
+                        <td>
+                            @if (x.Cari != null)
+                            {
+                                <a href="/Home/CariDetay/@x.Cari.Id" class="fw-bold text-dark text-decoration-none">
+                                    <i class="fas fa-user-tag text-primary me-1"></i>@x.Cari.Ad
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="text-muted fw-bold">@x.IsimSoyisim</span>
+                            }
+                        </td>
+                        <td><span class="badge bg-light text-dark border">@x.Cins</span></td>
+
+                        <td class="fw-bold">@(x.Kilo == 1 ? "-" : x.Kilo.ToString("N2"))</td>
+                        <td>@(x.Kilo == 1 ? "-" : x.AlisFiyati.ToString("N2"))</td>
+
+                        <td class="text-danger fw-bold">@((x.Kilo * x.AlisFiyati).ToString("N2")) ₺</td>
+                        <td class="text-end pe-4">
+                            <button class="btn btn-sm btn-outline-danger border-0" onclick="del(@x.Id)"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="hModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold">Stok Girişi (Hayvan Alım)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <form id="hForm">
+                    <input type="hidden" name="Id" value="0">
+                    <input type="hidden" name="KullanimAmaci" value="Ticaret">
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">Tedarikçi (Köylü) Seçin</label>
+                        <select name="CariId" id="modalCariSec" class="form-select form-select-lg" onchange="checkModalCari()">
+                            <option value="">-- Kayıtsız (Elle İsim Yazacağım) --</option>
+                            @foreach (var t in tedarikciler)
+                            {
+                                <option value="@t.Id">@t.Ad</option>
+                            }
+                        </select>
+                        <small class="text-danger fw-bold d-block mt-1">Seçerseniz, bu işlem köylünün hesabına borç olarak yansır.</small>
+                    </div>
+
+                    <div class="mb-3" id="modalElleIsimDiv">
+                        <label class="small fw-bold text-muted mb-1">Tedarikçi Adı (Kayıtsızsa)</label>
+                        <input type="text" name="IsimSoyisim" id="modalIsimInput" class="form-control form-control-lg" placeholder="Örn: Ahmet Dayı, Çalkaya Köyü">
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="small fw-bold">Tarih</label>
+                            <input type="date" name="Tarih" class="form-control form-control-lg" value="@DateTime.Now.ToString("yyyy-MM-dd")">
+                        </div>
+                        <div class="col-6">
+                            <label class="small fw-bold">Cins</label>
+                            <select name="Cins" class="form-select form-select-lg">
+                                <option>Dana Karkas</option>
+                                <option>Kuzu Karkas</option>
+                                <option>Dana Canlı</option>
+                                <option>Kuzu Canlı</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-1 mt-3">
+                        <label class="small fw-bold text-muted">Hesaplama Yöntemi</label>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" id="switchManuel" onchange="toggleManuel()">
+                            <label class="form-check-label small fw-bold text-danger" for="switchManuel">Kilosuz Toplu Fiyat Gir</label>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 align-items-end mb-3" id="divNormal">
+                        <div class="col-4">
+                            <label class="small fw-bold">Kilo</label>
+                            <input type="number" id="hKilo" name="Kilo" class="form-control form-control-lg fw-bold border-dark" step="0.01" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="small fw-bold text-danger">Birim Alış</label>
+                            <input type="number" id="hFiyat" name="AlisFiyati" class="form-control form-control-lg border-danger text-danger" step="0.01" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="small fw-bold text-danger">TOPLAM</label>
+                            <input type="number" id="hToplam" class="form-control form-control-lg bg-danger bg-opacity-10 text-danger fw-bold" readonly>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 align-items-end mb-3" id="divManuel" style="display:none;">
+                        <div class="col-12">
+                            <label class="small fw-bold text-danger mb-1">Toplam Tutar (TL)</label>
+                            <input type="number" id="hManuelTutar" class="form-control form-control-lg border-danger fw-bold text-danger" step="0.01" placeholder="Direkt borcu yazın (Örn: 25000)">
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button class="btn btn-success w-100 fw-bold py-3 shadow-sm" onclick="save()">STOK GİRİŞİNİ YAP</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Normal Hesaplama
+        $('#hKilo, #hFiyat').on('input', function() {
+            var k = parseFloat($('#hKilo').val()) || 0;
+            var f = parseFloat($('#hFiyat').val()) || 0;
+            $('#hToplam').val((k * f).toFixed(2));
+        });
+
+        // Switch Değiştiğinde Ekranı Ayarla
+        function toggleManuel() {
+            if ($('#switchManuel').is(':checked')) {
+                $('#divNormal').hide();
+                $('#divManuel').show();
+                $('#hKilo').removeAttr('required');
+                $('#hFiyat').removeAttr('required');
+                $('#hManuelTutar').prop('required', true);
+            } else {
+                $('#divNormal').show();
+                $('#divManuel').hide();
+                $('#hKilo').prop('required', true);
+                $('#hFiyat').prop('required', true);
+                $('#hManuelTutar').removeAttr('required');
+            }
+        }
+
+        // Modal Açılışında Temizlik
+        function openModal() {
+            $('#hForm')[0].reset();
+            $('#switchManuel').prop('checked', false); // Switch'i sıfırla
+            toggleManuel(); // Görünümü sıfırla
+            checkModalCari();
+            $('#hModal').modal('show');
+        }
+
+        function checkModalCari() {
+            var val = $('#modalCariSec').val();
+            if (val && val !== "") {
+                $('#modalElleIsimDiv').hide();
+                $('#modalIsimInput').val('Kayıtlı Cari'); // Backend patlamasın diye dummy veri
+            } else {
+                $('#modalElleIsimDiv').show();
+                $('#modalIsimInput').val(''); // Temizle
+            }
+        }
+
+        function save() {
+            var form = document.getElementById('hForm');
+            if(!form.checkValidity()) { form.reportValidity(); return; }
+
+            var data = {};
+            new FormData(form).forEach((v, k) => {
+                // Kilo ve Fiyatı özel ayarlayacağımız için döngüden çıkarıyoruz
+                if(k !== 'Kilo' && k !== 'AlisFiyati') {
+                    data[k] = v;
+                }
+            });
+
+            // MUHASEBE HİLESİ BURADA DEVREYE GİRİYOR
+            if($('#switchManuel').is(':checked')) {
+                // Eğer direkt borç girilmişse Kilo 1 yazılır, Fiyat direkt girilen tutar olur.
+                data['Kilo'] = '1';
+                data['AlisFiyati'] = $('#hManuelTutar').val().toString().replace('.', ',');
+            } else {
+                // Normal kilo * fiyat girilmişse
+                data['Kilo'] = $('#hKilo').val().toString().replace('.', ',');
+                data['AlisFiyati'] = $('#hFiyat').val().toString().replace('.', ',');
+            }
+
+            if(!data.CariId && (!data.IsimSoyisim || data.IsimSoyisim.trim() === "")) {
+                alert('Lütfen tedarikçi seçin veya isim yazın!');
+                return;
+            }
+
+            $.post('/Home/SaveHayvan', data, function(res) {
+                if(res.success) location.reload();
+                else alert('Hata: ' + res.message);
+            });
+        }
+
+        function del(id) {
+            if(confirm('Bu kayıt silinecek. Emin misiniz?')){
+                $.post('/Home/DeleteHayvan', {id:id}, function(res){ location.reload(); });
+            }
+        }
+    </script>
+}

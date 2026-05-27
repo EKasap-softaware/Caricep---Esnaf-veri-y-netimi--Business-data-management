@@ -1,0 +1,16 @@
+[
+  {
+    "Id": "e8d6082501224910839fb6a4592993bc",
+    "SenderUserId": 1,
+    "SenderUserName": "kasap1861",
+    "Subject": "Caricepe Ho\u015Fgeldiniz",
+    "Body": "Ho\u015Fgeldiniz g\u00FCncelleme gelicektir..",
+    "CreatedAt": "2026-05-20T20:41:26.198473+03:00",
+    "IsRead": false,
+    "ReadAt": null,
+    "IsFromAdmin": true,
+    "RecipientUserId": null,
+    "RecipientUserName": null,
+    "IsBroadcast": true
+  }
+]

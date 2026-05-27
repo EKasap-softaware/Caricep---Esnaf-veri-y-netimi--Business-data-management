@@ -1,0 +1,54 @@
+@{
+    ViewData["Title"] = "Toplu Mesaj";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="message-hero mb-4">
+    <div>
+        <div class="small text-uppercase text-muted fw-bold mb-2">Admin</div>
+        <h3 class="fw-bold mb-1">Tum Kullanicilara Mesaj Gonder</h3>
+        <small class="text-muted">Bu mesaj kullanicilarin Mesajlarim sayfasinda gorunur.</small>
+    </div>
+</div>
+
+@if (TempData["BroadcastSuccess"] != null)
+{
+    <div class="alert alert-success">@TempData["BroadcastSuccess"]</div>
+}
+@if (TempData["BroadcastError"] != null)
+{
+    <div class="alert alert-danger">@TempData["BroadcastError"]</div>
+}
+
+<div class="card border-0 shadow-sm message-card">
+    <div class="card-body p-4">
+        <form action="/Messages/Broadcast" method="post">
+            @Html.AntiForgeryToken()
+            <div class="mb-3">
+                <label class="small fw-bold text-muted mb-1">Konu</label>
+                <input class="form-control form-control-lg" name="subject" maxlength="120" required>
+            </div>
+            <div class="mb-3">
+                <label class="small fw-bold text-muted mb-1">Mesaj</label>
+                <textarea class="form-control form-control-lg" name="body" rows="8" maxlength="2000" required></textarea>
+            </div>
+            <button class="btn btn-dark rounded-pill px-4 fw-bold" type="submit">
+                <i class="fas fa-bullhorn me-2"></i>Herkese Gonder
+            </button>
+        </form>
+    </div>
+</div>
+
+<style>
+    .message-hero,
+    .message-card {
+        border-radius: 8px;
+    }
+
+    .message-hero {
+        padding: 22px;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
+    }
+</style>

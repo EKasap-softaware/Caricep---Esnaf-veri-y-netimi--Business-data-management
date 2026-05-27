@@ -1,0 +1,145 @@
+@model List<ksp1.Models.AdminMessage>
+@{
+    ViewData["Title"] = "Gelen Mesajlar";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var unreadCount = Model.Count(x => !x.IsRead);
+}
+
+<div class="message-hero mb-4">
+    <div>
+        <div class="small text-uppercase text-muted fw-bold mb-2">Admin</div>
+        <h3 class="fw-bold mb-1">Gelen Mesajlar</h3>
+        <small class="text-muted">@Model.Count mesaj, @unreadCount okunmamis.</small>
+    </div>
+    <span class="badge rounded-pill text-bg-warning px-3 py-2">@unreadCount yeni</span>
+</div>
+
+<div class="message-list">
+    @if (Model.Count == 0)
+    {
+        <div class="empty-box">
+            <i class="fas fa-inbox"></i>
+            <strong>Henuz mesaj yok</strong>
+            <span>Kullanicilar mesaj gonderdiginde burada gorunecek.</span>
+        </div>
+    }
+    else
+    {
+        foreach (var item in Model)
+        {
+            <article class="message-item @(item.IsRead ? "read" : "unread")">
+                <div class="message-top">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <h5 class="fw-bold mb-0">@item.Subject</h5>
+                            @if (!item.IsRead)
+                            {
+                                <span class="badge text-bg-warning">Yeni</span>
+                            }
+                        </div>
+                        <div class="text-muted small mt-1">
+                            @item.SenderUserName | @item.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                        </div>
+                    </div>
+                    <div class="message-actions">
+                        @if (!item.IsRead)
+                        {
+                            <form action="/Messages/MarkRead" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@item.Id">
+                                <button class="btn btn-sm btn-outline-success" type="submit">Okundu</button>
+                            </form>
+                        }
+                        <form action="/Messages/Delete" method="post" onsubmit="return confirm('Mesaj silinsin mi?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@item.Id">
+                            <button class="btn btn-sm btn-outline-danger" type="submit"><i class="fas fa-trash"></i></button>
+                        </form>
+                    </div>
+                </div>
+                <p class="mb-0 message-body">@item.Body</p>
+            </article>
+        }
+    }
+</div>
+
+<style>
+    .message-hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 22px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
+    }
+
+    .message-list {
+        display: grid;
+        gap: 14px;
+    }
+
+    .message-item {
+        padding: 18px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 12px 28px rgba(17, 24, 39, .045);
+    }
+
+    .message-item.unread {
+        border-left: 4px solid #f59e0b;
+        background: #fffaf0;
+    }
+
+    .message-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 12px;
+    }
+
+    .message-actions {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        flex: 0 0 auto;
+    }
+
+    .message-body {
+        white-space: pre-wrap;
+        color: #374151;
+    }
+
+    .empty-box {
+        display: grid;
+        place-items: center;
+        min-height: 260px;
+        padding: 30px;
+        border: 1px dashed #cbd5e1;
+        border-radius: 8px;
+        background: #fff;
+        color: #64748b;
+        text-align: center;
+    }
+
+    .empty-box i {
+        margin-bottom: 10px;
+        color: #94a3b8;
+        font-size: 2rem;
+    }
+
+    .empty-box strong {
+        color: #111827;
+    }
+
+    @@media (max-width: 768px) {
+        .message-hero,
+        .message-top {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+    }
+</style>

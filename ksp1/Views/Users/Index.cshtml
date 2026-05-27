@@ -1,0 +1,190 @@
+@model List<ksp1.Models.ViewModels.UserManagementViewModel>
+@{
+    ViewData["Title"] = "Kullanıcı Yönetimi";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var currentUsername = ViewBag.CurrentUsername as string ?? "";
+}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fas fa-user-shield text-primary me-2"></i>Kullanıcı Yönetimi</h3>
+        <small class="text-muted">Sisteme giriş yapabilen kullanıcıları buradan yönetin.</small>
+    </div>
+    <button class="btn btn-primary rounded-pill px-4 fw-bold" type="button" onclick="openUserModal()">
+        <i class="fas fa-plus me-2"></i>Yeni Kullanıcı
+    </button>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Kullanıcı Adı</th>
+                    <th>Rol</th>
+                    <th>Kaynak</th>
+                    <th>Durum</th>
+                    <th class="text-end">İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-5">Henüz kullanıcı bulunmuyor.</td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var item in Model)
+                    {
+                        var badgeClass = item.Role == "Admin" ? "bg-danger-subtle text-danger" : "bg-info-subtle text-info";
+                        var sourceClass = item.Source == "Admins" ? "bg-dark text-white" : "bg-light text-dark border";
+                        <tr>
+                            <td class="fw-semibold">@item.Username<div class="small text-muted">@item.FullName | @(string.IsNullOrWhiteSpace(item.Phone) ? "Telefon yok" : item.Phone)</div></td>
+                            <td><span class="badge @badgeClass">@item.Role</span></td>
+                            <td><span class="badge @sourceClass">@item.Source</span></td>
+                            <td>
+                                @if (string.Equals(item.Username, currentUsername, System.StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <span class="badge bg-success-subtle text-success">Aktif Oturum</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary-subtle text-secondary">Hazır</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @if (item.CanEdit)
+                                {
+                                    <button class="btn btn-sm btn-outline-primary me-2"
+                                            type="button"
+                                            onclick="editUser(@item.Id, '@item.Username', '@item.Role', '@item.FullName', '@item.Email', '@item.Phone')">
+                                        <i class="fas fa-pen"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger"
+                                            type="button"
+                                            onclick="deleteUser(@item.Id, '@item.Username')">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="small text-muted">Admin hesabi</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white border-0">
+                <h5 class="modal-title fw-bold" id="userModalTitle">Yeni Kullanıcı</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <form id="userForm">
+                    <input type="hidden" id="userId" name="id" value="0" />
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Kullanıcı Adı</label>
+                        <input class="form-control form-control-lg" id="kullaniciAdi" name="kullaniciAdi" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Ad Soyad</label>
+                        <input class="form-control form-control-lg" id="fullName" name="fullName" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">E-posta</label>
+                        <input class="form-control form-control-lg" id="email" name="email" type="email" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Telefon</label>
+                        <input class="form-control form-control-lg" id="phone" name="phone" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Rol</label>
+                        <input class="form-control form-control-lg" id="rol" name="rol" value="User" readonly />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Şifre</label>
+                        <input class="form-control form-control-lg" id="sifre" name="sifre" type="password" />
+                        <small class="text-muted">Düzenlemede boş bırakırsanız mevcut şifre korunur.</small>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-primary w-100 fw-bold" onclick="saveUser()">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        function openUserModal() {
+            document.getElementById('userForm').reset();
+            document.getElementById('userId').value = 0;
+            document.getElementById('userModalTitle').innerText = 'Yeni Kullanıcı';
+            new bootstrap.Modal(document.getElementById('userModal')).show();
+        }
+
+        function editUser(id, kullaniciAdi, rol, fullName, email, phone) {
+            document.getElementById('userId').value = id;
+            document.getElementById('kullaniciAdi').value = kullaniciAdi;
+            document.getElementById('rol').value = rol;
+            document.getElementById('fullName').value = fullName || kullaniciAdi;
+            document.getElementById('email').value = email || '';
+            document.getElementById('phone').value = phone || '';
+            document.getElementById('sifre').value = '';
+            document.getElementById('userModalTitle').innerText = 'Kullanıcı Düzenle';
+            new bootstrap.Modal(document.getElementById('userModal')).show();
+        }
+
+        function saveUser() {
+            const form = $('#userForm');
+            if (!form[0].checkValidity()) {
+                form[0].reportValidity();
+                return;
+            }
+
+            $.post('/Users/Save', form.serialize(), function (res) {
+                if (res.success) {
+                    Swal.fire({ icon: 'success', title: 'Kaydedildi', timer: 900, showConfirmButton: false })
+                        .then(() => location.reload());
+                } else {
+                    Swal.fire('Hata', res.message, 'error');
+                }
+            });
+        }
+
+        function deleteUser(id, kullaniciAdi) {
+            Swal.fire({
+                title: kullaniciAdi + ' silinsin mi?',
+                text: 'Bu kullanıcı artık giriş yapamaz.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Sil',
+                cancelButtonText: 'Vazgeç',
+                confirmButtonColor: '#dc3545'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                $.post('/Users/Delete', { id: id }, function (res) {
+                    if (res.success) {
+                        Swal.fire({ icon: 'success', title: 'Silindi', timer: 900, showConfirmButton: false })
+                            .then(() => location.reload());
+                    } else {
+                        Swal.fire('Hata', res.message, 'error');
+                    }
+                });
+            });
+        }
+    </script>
+}
