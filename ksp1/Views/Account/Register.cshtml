@@ -2,7 +2,7 @@
 
 @{
     Layout = null;
-    ViewData["Title"] = "Kayıt Ol - YönetimSistemi";
+    ViewData["Title"] = "Kayıt Ol - Caricep";
 }
 
 <!DOCTYPE html>
@@ -11,194 +11,194 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"]</title>
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="/images/caricep-icon.svg" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="/css/site.css" asp-append-version="true">
     <style>
-        :root {
-            --primary: #0d6efd;
-            --primary-dark: #0b5ed7;
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
         body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background:
+                linear-gradient(135deg, rgba(15,118,110,.12), rgba(245,158,11,.10)),
+                #f5f7fa;
+            font-family: Inter, "Segoe UI", sans-serif;
         }
 
-        .auth-container {
-            width: 100%;
-            max-width: 420px;
-            padding: 20px;
-        }
-
-        .auth-card {
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        .auth-shell {
+            width: min(1040px, 100%);
+            display: grid;
+            grid-template-columns: 1fr 460px;
             overflow: hidden;
-        }
-
-        .auth-header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 30px 20px;
-            text-align: center;
-        }
-
-        .auth-header h1 {
-            font-size: 28px;
-            margin-bottom: 8px;
-            font-weight: 700;
-        }
-
-        .auth-header p {
-            font-size: 14px;
-            opacity: 0.9;
-            margin: 0;
-        }
-
-        .auth-body {
-            padding: 30px;
-        }
-
-        .form-group {
-            margin-bottom: 18px;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 8px;
-            color: #333;
-            font-weight: 500;
-            font-size: 14px;
-        }
-
-        .form-control {
-            border: 1px solid #e0e0e0;
+            border: 1px solid #dbe3ea;
             border-radius: 8px;
-            padding: 10px 12px;
-            font-size: 14px;
-            transition: all 0.3s;
-            width: 100%;
+            background: #fff;
+            box-shadow: 0 24px 70px rgba(23,32,42,.16);
         }
 
-        .form-control:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-            outline: none;
+        .auth-info {
+            padding: 42px;
+            color: #fff;
+            background: #10201f;
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 54px;
+            font-size: 1.35rem;
+            font-weight: 800;
+        }
+
+        .brand img {
+            width: 42px;
+            height: 42px;
+        }
+
+        .auth-info h1 {
+            font-size: 2.45rem;
+            line-height: 1.12;
+            margin-bottom: 16px;
+        }
+
+        .auth-info p,
+        .auth-list {
+            color: rgba(255,255,255,.72);
+            font-size: 1.05rem;
+        }
+
+        .auth-list {
+            display: grid;
+            gap: 12px;
+            padding: 0;
+            margin: 28px 0 0;
+            list-style: none;
+        }
+
+        .auth-list li:before {
+            content: "✓";
+            margin-right: 8px;
+            color: #5eead4;
+            font-weight: 800;
+        }
+
+        .auth-form {
+            padding: 42px;
         }
 
         .btn-register {
             width: 100%;
-            padding: 12px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
+            min-height: 48px;
+            border: 0;
             border-radius: 8px;
-            font-weight: 600;
-            font-size: 15px;
-            cursor: pointer;
-            transition: all 0.3s;
-            margin-top: 10px;
-        }
-
-        .btn-register:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
-        }
-
-        .alert-danger {
-            background-color: #f8d7da;
-            border: none;
-            color: #721c24;
-            border-radius: 8px;
-            padding: 12px;
-            margin-bottom: 20px;
-            font-size: 14px;
+            background: #0f766e;
+            color: #fff;
+            font-weight: 800;
         }
 
         .auth-footer {
-            padding: 20px 30px;
+            margin-top: 22px;
+            color: #64748b;
             text-align: center;
-            border-top: 1px solid #f0f0f0;
-            background: #fafafa;
         }
 
         .auth-footer a {
-            color: #667eea;
+            color: #0f766e;
+            font-weight: 800;
             text-decoration: none;
-            font-weight: 500;
-            transition: color 0.3s;
         }
 
-        .auth-footer a:hover {
-            color: #764ba2;
+        @@media (max-width: 860px) {
+            .auth-shell {
+                grid-template-columns: 1fr;
+            }
+
+            .auth-info,
+            .auth-form {
+                padding: 28px;
+            }
+
+            .brand {
+                margin-bottom: 28px;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="auth-container">
-        <div class="auth-card">
-            <div class="auth-header">
-                <h1><i class="fas fa-plus-circle"></i> Yeni Hesap</h1>
-                <p>Ücretsiz olarak başlayın</p>
-            </div>
+    <main class="auth-shell">
+        <section class="auth-info">
+            <a href="/" class="brand text-white text-decoration-none">
+                <img src="/images/caricep-icon.svg" alt="Caricep">
+                Caricep
+            </a>
+            <h1>İşletmenizin hesabı düzenli kalsın.</h1>
+            <p>Caricep'i 1 yıl ücretsiz deneyin. Telefonunuza kurun, carilerinizi girin, günlük takibi sade bir ekrandan yapın.</p>
+            <ul class="auth-list">
+                <li>Cari kart ve bakiye takibi</li>
+                <li>Ödeme takvimi ve gider yönetimi</li>
+                <li>Mobil uyumlu PWA deneyimi</li>
+            </ul>
+        </section>
 
-            <div class="auth-body">
-                @if (ViewBag.Error != null)
-                {
-                    <div class="alert alert-danger">
-                        <i class="fas fa-exclamation-circle"></i> @ViewBag.Error
-                    </div>
-                }
+        <section class="auth-form">
+            <h2 class="fw-bold mb-1">Yeni Hesap</h2>
+            <p class="text-muted mb-4">Birkaç bilgiyle hemen başlayın.</p>
 
-                <form method="post">
-                    <div class="form-group">
-                        <label for="username">Kullanıcı Adı *</label>
-                        <input type="text" id="username" name="username" class="form-control" required placeholder="Kullanıcı adınızı girin" />
-                    </div>
+            @if (ViewBag.Error != null || ViewBag.Hata != null)
+            {
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle me-1"></i> @(ViewBag.Error ?? ViewBag.Hata)
+                </div>
+            }
 
-                    <div class="form-group">
-                        <label for="email">E-posta *</label>
-                        <input type="email" id="email" name="email" class="form-control" required placeholder="ornek@email.com" />
-                    </div>
+            <form action="/kayit" method="post">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label for="username" class="form-label fw-bold">Kullanıcı adı *</label>
+                    <input type="text" id="username" name="kullaniciAdi" class="form-control form-control-lg" required placeholder="Kullanıcı adınız" autocomplete="username" />
+                </div>
 
-                    <div class="form-group">
-                        <label for="fullname">Ad Soyad *</label>
-                        <input type="text" id="fullname" name="fullName" class="form-control" required placeholder="Adınız ve soyadınız" />
-                    </div>
+                <div class="mb-3">
+                    <label for="email" class="form-label fw-bold">E-posta *</label>
+                    <input type="email" id="email" name="email" class="form-control form-control-lg" required placeholder="ornek@email.com" autocomplete="email" />
+                </div>
 
-                    <div class="form-group">
-                        <label for="phone">Telefon</label>
-                        <input type="tel" id="phone" name="phone" class="form-control" placeholder="+90 5XX XXX XXXX" />
-                    </div>
+                <div class="mb-3">
+                    <label for="fullname" class="form-label fw-bold">Ad soyad *</label>
+                    <input type="text" id="fullname" name="fullName" class="form-control form-control-lg" required placeholder="Adınız ve soyadınız" autocomplete="name" />
+                </div>
 
-                    <div class="form-group">
-                        <label for="password">Şifre *</label>
-                        <input type="password" id="password" name="passwordHash" class="form-control" required placeholder="Minimum 6 karakter" />
-                    </div>
+                <div class="mb-3">
+                    <label for="phone" class="form-label fw-bold">Telefon</label>
+                    <input type="tel" id="phone" name="phone" class="form-control form-control-lg" required placeholder="+90 5XX XXX XXXX" autocomplete="tel" />
+                </div>
 
-                    <button type="submit" class="btn-register">
-                        <i class="fas fa-check-circle"></i> Hesap Oluştur
-                    </button>
-                </form>
-            </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label fw-bold">Şifre *</label>
+                    <input type="password" id="password" name="sifre" class="form-control form-control-lg" minlength="8" required placeholder="Minimum 8 karakter" autocomplete="new-password" />
+                </div>
+
+                <div class="mb-4">
+                    <label for="passwordRepeat" class="form-label fw-bold">Şifre tekrar *</label>
+                    <input type="password" id="passwordRepeat" name="sifreTekrar" class="form-control form-control-lg" minlength="8" required placeholder="Şifrenizi tekrar yazın" autocomplete="new-password" />
+                </div>
+
+                <button type="submit" class="btn-register">
+                    <i class="fas fa-check-circle me-2"></i>Hesap Oluştur
+                </button>
+            </form>
 
             <div class="auth-footer">
-                Zaten hesabınız var mı? <a href="/Account/Login">Giriş Yapın</a>
+                Zaten hesabınız var mı? <a href="/giris">Giriş yapın</a>
             </div>
-        </div>
-    </div>
+        </section>
+    </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/site.js" asp-append-version="true"></script>
 </body>
 </html>

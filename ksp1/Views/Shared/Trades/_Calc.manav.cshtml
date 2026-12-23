@@ -1,0 +1,72 @@
+@using ksp1.Ui
+@model TradeDashboardModel
+@{
+    var kg = Model.Answer("gunlukKg", 180);
+    var hal = Model.Answer("halKgFiyat", 18);
+    var curume = Model.Answer("curumeOrani", 12);
+    var tezgah = Model.Answer("tezgahKgFiyat", 28);
+}
+<section class="calc" id="hesap">
+    <div class="calc-in">
+        <div>
+            <div class="eyebrow"><i class="fas fa-scale-unbalanced"></i> Hal ve çürüme hesabı</div>
+            <h3>Çürüyen kilo, satılanın maliyetine biner</h3>
+        </div>
+        <p>Sabah halden aldığını ve akşama dökülen payı yaz.</p>
+        <div class="calc-fields-2">
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("gunlukKg", "Sabah alınan", "kg", kg)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("halKgFiyat", "Hal fiyatı", "TL/kg", hal)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("curumeOrani", "Çürüyen pay", "%", curume)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("tezgahKgFiyat", "Tezgah fiyatı", "TL/kg", tezgah)' />
+        </div>
+        <div class="formula"><i class="fas fa-square-root-variable"></i><span>Gerçek kg maliyeti = hal fiyatı ÷ (1 − çürüme)</span></div>
+    </div>
+    <div class="calc-out">
+        <div class="calc-main">
+            <span>Çürüme düşülmüş günlük net</span>
+            <strong data-o="net">-</strong>
+            <small data-o="netNote"></small>
+        </div>
+        <div class="calc-bar">
+            <div class="calc-bar-track">
+                <div class="calc-bar-fill" data-o="soldWidth" data-css="width"></div>
+                <div class="calc-bar-rest"></div>
+            </div>
+            <div class="calc-bar-legend">
+                <span><i></i>Satılan <b data-o="sold"></b></span>
+                <span><i class="is-rest"></i>Çöpe giden <b data-o="rotten"></b></span>
+            </div>
+        </div>
+        <div class="calc-grid">
+            <div class="calc-cell"><span>Gerçek kg maliyeti</span><strong data-o="real">-</strong></div>
+            <div class="calc-cell" data-o="profitState" data-state><span>Kg başı kâr</span><strong data-o="kgProfit">-</strong></div>
+            <div class="calc-cell"><span>Sabah hale ödenen</span><strong data-o="paid">-</strong></div>
+            <div class="calc-cell is-bad"><span>Çöpe giden para</span><strong data-o="rottenCost">-</strong></div>
+        </div>
+    </div>
+</section>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const C = window.CaricepCalc;
+        C.bind('hesap', v => {
+            const c = C.clamp(v.curumeOrani, 0, 99) / 100;
+            const sold = v.gunlukKg * (1 - c);
+            const rotten = v.gunlukKg - sold;
+            const real = C.div(v.halKgFiyat, 1 - c);
+            const kgProfit = v.tezgahKgFiyat - real;
+            const net = sold * kgProfit;
+            return {
+                net: C.money(net),
+                netNote: 'En az ' + C.money2(real) + ' satarsan zarar etmezsin',
+                soldWidth: ((1 - c) * 100).toFixed(1) + '%',
+                sold: C.number(sold, 'kg'),
+                rotten: C.number(rotten, 'kg'),
+                real: C.money2(real),
+                kgProfit: C.money2(kgProfit),
+                profitState: kgProfit < 0 ? 'bad' : 'good',
+                paid: C.money(v.gunlukKg * v.halKgFiyat),
+                rottenCost: C.money(rotten * v.halKgFiyat)
+            };
+        });
+    });
+</script>

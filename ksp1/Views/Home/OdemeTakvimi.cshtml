@@ -1,7 +1,7 @@
 @using System.Text.Json
 @model ksp1.Models.ViewModels.OdemeTakvimiViewModel
 @{
-    ViewData["Title"] = "Odeme Takvimi";
+    ViewData["Title"] = "Ödeme Takvimi";
     Layout = "~/Views/Shared/_Layout.cshtml";
 
     var currentMonth = new DateTime(Model.Year, Model.Month, 1);
@@ -23,22 +23,20 @@
     }));
 }
 
-<div class="calendar-hero mb-4">
+<div class="calendar-hero d-flex justify-content-between align-items-center gap-3 mb-4 p-4">
     <div>
-        <div class="small text-uppercase text-muted fw-bold mb-2">Planlama</div>
-        <h3 class="fw-bold mb-1">Odeme Takvimi</h3>
-        <small class="text-muted">Kime, ne zaman, ne kadar odeme yapilacak tek ekranda takip edilir.</small>
+        <div class="page-eyebrow mb-2">Planlama</div>
+        <h3 class="fw-bold mb-1">Ödeme Takvimi</h3>
+        <small class="text-muted">Yaklaşan, geciken ve gerçekleşen ödemeleri tek ekranda takip edin.</small>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <button class="btn btn-warning rounded-pill px-3 fw-bold text-dark" type="button" data-bs-toggle="modal" data-bs-target="#manualPlanModal">
-            <i class="fas fa-plus me-1"></i>Odeme Plani Ekle
+    <div class="action-pills">
+        <button class="btn btn-accent rounded-pill px-3 fw-bold" type="button" data-bs-toggle="modal" data-bs-target="#manualPlanModal" data-yeni-trigger>
+            <i class="fas fa-plus me-1"></i>Ödeme Planı Ekle
         </button>
         <a href="/Home/OdemeTakvimi?year=@previousMonth.Year&month=@previousMonth.Month" class="btn btn-outline-secondary rounded-pill px-3">
-            <i class="fas fa-chevron-left me-1"></i>Onceki Ay
+            <i class="fas fa-chevron-left me-1"></i>Önceki Ay
         </a>
-        <a href="/Home/OdemeTakvimi?year=@DateTime.Today.Year&month=@DateTime.Today.Month" class="btn btn-dark rounded-pill px-3">
-            Bu Ay
-        </a>
+        <a href="/Home/OdemeTakvimi?year=@DateTime.Today.Year&month=@DateTime.Today.Month" class="btn btn-dark rounded-pill px-3">Bu Ay</a>
         <a href="/Home/OdemeTakvimi?year=@nextMonth.Year&month=@nextMonth.Month" class="btn btn-outline-secondary rounded-pill px-3">
             Sonraki Ay<i class="fas fa-chevron-right ms-1"></i>
         </a>
@@ -54,36 +52,36 @@
     <div class="alert alert-danger border-0 shadow-sm">@TempData["OdemePlanHata"]</div>
 }
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 d-none">
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
-                <small class="text-uppercase text-muted fw-bold d-block mb-2">Bu Ay Planlanan</small>
-                <div class="fs-4 fw-bold text-warning">@Model.PlannedThisMonthTotal.ToString("N2") TL</div>
+                <small>Bu Ay Planlanan</small>
+                <strong class="text-warning">@Model.PlannedThisMonthTotal.ToString("N2") TL</strong>
             </div>
         </div>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
-                <small class="text-uppercase text-muted fw-bold d-block mb-2">Bu Ay Odenen</small>
-                <div class="fs-4 fw-bold text-success">@Model.PaidThisMonthTotal.ToString("N2") TL</div>
+                <small>Bu Ay Ödenen</small>
+                <strong class="text-success">@Model.PaidThisMonthTotal.ToString("N2") TL</strong>
             </div>
         </div>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
-                <small class="text-uppercase text-muted fw-bold d-block mb-2">Geciken Toplam</small>
-                <div class="fs-4 fw-bold text-danger">@Model.OverdueTotal.ToString("N2") TL</div>
+                <small>Geciken Toplam</small>
+                <strong class="text-danger">@Model.OverdueTotal.ToString("N2") TL</strong>
             </div>
         </div>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
-                <small class="text-uppercase text-muted fw-bold d-block mb-2">7 Gun Icinde</small>
-                <div class="fs-4 fw-bold text-primary">@Model.UpcomingWeekTotal.ToString("N2") TL</div>
+                <small>7 Gün İçinde</small>
+                <strong class="text-primary">@Model.UpcomingWeekTotal.ToString("N2") TL</strong>
             </div>
         </div>
     </div>
@@ -91,13 +89,13 @@
 
 <div class="payment-help mb-4">
     <div>
-        <div class="fw-bold">Odeme takvimi nasil calisir?</div>
-        <div class="small text-muted">Alis kayitlarinin vadesi otomatik plan olarak gelir. Manuel plan eklersen sadece takvimde hatirlatma olarak durur, cari bakiyeyi degistirmez.</div>
+        <div class="fw-bold">Ödeme takvimi nasıl çalışır?</div>
+        <div class="small text-muted">Alış kayıtlarının vadesi otomatik plan olarak gelir. Manuel plan sadece hatırlatma amaçlıdır; cari bakiyeyi değiştirmez.</div>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <span class="badge text-bg-warning px-3 py-2">Sari: Planlanan</span>
-        <span class="badge text-bg-info px-3 py-2">Mavi: Manuel Plan</span>
-        <span class="badge text-bg-success px-3 py-2">Yesil: Odenen</span>
+    <div class="action-pills">
+        <span class="badge text-bg-warning px-3 py-2">Sarı: Planlanan</span>
+        <span class="badge text-bg-info px-3 py-2">Mavi: Manuel</span>
+        <span class="badge text-bg-success px-3 py-2">Yeşil: Ödenen</span>
     </div>
 </div>
 
@@ -105,40 +103,55 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-warning border-0">
-                <h5 class="modal-title fw-bold text-dark">Manuel Odeme Plani</h5>
+                <h5 class="modal-title fw-bold text-dark">Manuel Ödeme Planı</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form action="/Home/AddOdemePlani" method="post">
+            <form action="/Home/AddOdemePlani" method="post" onsubmit="return validateManualPlanForm(this)">
                 @Html.AntiForgeryToken()
                 <div class="modal-body bg-light">
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Cari</label>
-                        <select class="form-select form-select-lg" name="cariId" required>
-                            <option value="">Cari secin</option>
+                        <label class="form-label">Cari (opsiyonel)</label>
+                        <select class="form-select form-select-lg" name="cariId" id="manualCariSelect">
+                            <option value="">Cari seçin</option>
                             @foreach (var cari in planCariler)
                             {
                                 <option value="@cari.Id">@cari.Ad (@cari.Tip)</option>
                             }
                         </select>
+                        <div class="form-text">Listede yoksa aşağıya kişi ya da firma adını yazın; Caricep arkada cari kaydı açar.</div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-8">
+                            <label class="form-label">Kişi / firma adı</label>
+                            <input class="form-control form-control-lg" name="cariAd" id="manualCariName" placeholder="Örn. Mehmet Usta, ABC Market">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Grup</label>
+                            <select class="form-select form-select-lg" name="cariTip">
+                                <option value="Bireysel">Müşteri</option>
+                                <option value="Kurumsal">Firma</option>
+                                <option value="Tedarikci">Tedarikçi</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-6">
-                        <label class="small fw-bold text-muted mb-1">Hangi Gun Hatirlatsin?</label>
+                            <label class="form-label">Hangi gün hatırlatsın?</label>
                             <input type="date" class="form-control form-control-lg" name="vadeTarihi" value="@DateTime.Today.ToString("yyyy-MM-dd")" required>
                         </div>
                         <div class="col-6">
-                            <label class="small fw-bold text-muted mb-1">Odenecek Tutar</label>
+                            <label class="form-label">Ödenecek tutar</label>
                             <input type="number" class="form-control form-control-lg" name="tutar" step="0.01" min="0.01" required>
                         </div>
                     </div>
                     <div>
-                        <label class="small fw-bold text-muted mb-1">Not</label>
-                        <textarea class="form-control form-control-lg" name="aciklama" rows="2" placeholder="Orn. Cek odemesi, taksit, mutabakat"></textarea>
-                        <div class="form-text">Bu kayit sadece hatirlatma planidir; para odendiğinde caride normal Odeme islemi ekleyin.</div>
+                        <label class="form-label">Not</label>
+                        <textarea class="form-control form-control-lg" name="aciklama" rows="2" placeholder="Örn. çek ödemesi, taksit, mutabakat"></textarea>
+                        <div class="form-text">Bu kayıt sadece hatırlatma planıdır. Para ödendiğinde caride normal ödeme işlemi ekleyin.</div>
                     </div>
                 </div>
                 <div class="modal-footer border-0">
-                    <button class="btn btn-warning text-dark fw-bold w-100" type="submit">Plani Kaydet</button>
+                    <button class="btn btn-warning text-dark fw-bold w-100" type="submit">Planı Kaydet</button>
                 </div>
             </form>
         </div>
@@ -148,22 +161,22 @@
 <div class="row g-4">
     <div class="col-xl-8">
         <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white border-0 pt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="card-header bg-white border-0 pt-4 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
                     <h5 class="fw-bold mb-1">@Model.MonthLabel</h5>
-                    <small class="text-muted">Sari otomatik vade, mavi manuel hatirlatma, yesil gerceklesen odeme.</small>
+                    <small class="text-muted">Sarı otomatik vade, mavi manuel hatırlatma, yeşil gerçekleşen ödeme.</small>
                 </div>
-                <div class="d-flex gap-2 small">
+                <div class="action-pills small">
                     <span class="badge rounded-pill text-bg-warning px-3 py-2">Planlanan</span>
                     <span class="badge rounded-pill text-bg-info px-3 py-2">Manuel</span>
-                    <span class="badge rounded-pill text-bg-success px-3 py-2">Gerceklesen</span>
+                    <span class="badge rounded-pill text-bg-success px-3 py-2">Gerçekleşen</span>
                 </div>
             </div>
-            <div class="card-body">
+            <div class="card-body p-4">
                 <div class="calendar-weekdays mb-2">
                     <div>Pzt</div>
                     <div>Sal</div>
-                    <div>Car</div>
+                    <div>Çar</div>
                     <div>Per</div>
                     <div>Cum</div>
                     <div>Cmt</div>
@@ -177,13 +190,13 @@
     <div class="col-xl-4">
         <div class="d-grid gap-4">
             <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-0 pt-3">
-                    <h6 class="fw-bold mb-0 text-danger">Geciken Odemeler</h6>
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <h6 class="fw-bold mb-0 text-danger">Geciken Ödemeler</h6>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-4">
                     @if (Model.OverduePayments.Count == 0)
                     {
-                        <div class="text-muted small">Geciken odeme yok.</div>
+                        <div class="text-muted small">Geciken ödeme yok.</div>
                     }
                     else
                     {
@@ -202,13 +215,13 @@
             </div>
 
             <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-0 pt-3">
-                    <h6 class="fw-bold mb-0 text-primary">Yaklasan Odemeler</h6>
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <h6 class="fw-bold mb-0 text-primary">Yaklaşan Ödemeler</h6>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-4">
                     @if (Model.UpcomingPayments.Count == 0)
                     {
-                        <div class="text-muted small">Yaklasan odeme bulunmuyor.</div>
+                        <div class="text-muted small">Yaklaşan ödeme bulunmuyor.</div>
                     }
                     else
                     {
@@ -227,13 +240,13 @@
             </div>
 
             <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-0 pt-3">
-                    <h6 class="fw-bold mb-0 text-success">Son Odemeler</h6>
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <h6 class="fw-bold mb-0 text-success">Son Ödemeler</h6>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-4">
                     @if (Model.RecentPayments.Count == 0)
                     {
-                        <div class="text-muted small">Kayitli odeme bulunmuyor.</div>
+                        <div class="text-muted small">Kayıtlı ödeme bulunmuyor.</div>
                     }
                     else
                     {
@@ -262,6 +275,27 @@
 
         document.addEventListener('DOMContentLoaded', renderCalendar);
 
+        function validateManualPlanForm(form) {
+            const selectedCari = form.querySelector('[name="cariId"]')?.value;
+            const typedName = form.querySelector('[name="cariAd"]')?.value?.trim();
+            if (!selectedCari && !typedName) {
+                alert('Cari seçin veya kişi/firma adını yazın.');
+                form.querySelector('[name="cariAd"]')?.focus();
+                return false;
+            }
+
+            return true;
+        }
+
+        function openPlanForDate(dateKey) {
+            const dateInput = document.querySelector('#manualPlanModal input[name="vadeTarihi"]');
+            if (dateInput) {
+                dateInput.value = dateKey;
+            }
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('manualPlanModal')).show();
+        }
+
         function renderCalendar() {
             const grid = document.getElementById('calendarGrid');
             const firstDay = new Date(calendarYear, calendarMonth - 1, 1);
@@ -286,19 +320,19 @@
                 let eventHtml = '';
                 dayEvents.slice(0, 2).forEach(item => {
                     const badgeClass = item.EventType === 'Paid' ? 'event-paid' : (item.IsManualPlan ? 'event-manual' : 'event-planned');
-                    eventHtml += `<a class="event-chip ${badgeClass}" href="/Home/CariDetay/${item.CariId}">
+                    eventHtml += `<a class="event-chip ${badgeClass}" href="/Home/CariDetay/${item.CariId}" onclick="event.stopPropagation()">
                         <span>${item.CariAd}</span>
                         <strong>${Number(item.Amount).toFixed(2)} TL</strong>
                     </a>`;
                 });
 
                 if (dayEvents.length > 2) {
-                    eventHtml += `<div class="small text-muted fw-semibold mt-1">+${dayEvents.length - 2} kayit daha</div>`;
+                    eventHtml += `<div class="small text-muted fw-semibold mt-1">+${dayEvents.length - 2} kayıt daha</div>`;
                 }
 
-                html += `<div class="calendar-cell ${isToday ? 'today-cell' : ''}">
+                html += `<div class="calendar-cell ${isToday ? 'today-cell' : ''}" role="button" tabindex="0" onclick="openPlanForDate('${dateKey}')" onkeydown="if(event.key === 'Enter' || event.key === ' '){ event.preventDefault(); openPlanForDate('${dateKey}'); }" aria-label="${dayNumber}. güne ödeme planı ekle">
                     <div class="calendar-day">${dayNumber}</div>
-                    <div class="calendar-events">${eventHtml || '<div class="small text-muted">Bos</div>'}</div>
+                    <div class="calendar-events">${eventHtml || '<div class="small text-muted">Boş</div>'}</div>
                 </div>`;
             }
 
@@ -306,18 +340,6 @@
         }
     </script>
     <style>
-        .calendar-hero {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 18px;
-            padding: 20px;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            background: linear-gradient(135deg, #fff, #fff7ed);
-            box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
-        }
-
         .calendar-weekdays,
         .calendar-grid {
             display: grid;
@@ -331,7 +353,7 @@
             border-radius: 8px;
             text-align: center;
             font-size: 12px;
-            font-weight: 700;
+            font-weight: 800;
             color: #64748b;
             text-transform: uppercase;
         }
@@ -345,6 +367,14 @@
             display: flex;
             flex-direction: column;
             gap: 10px;
+            color: inherit;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .calendar-cell:focus {
+            outline: 3px solid rgba(15, 118, 110, .18);
+            outline-offset: 2px;
         }
 
         .empty-cell {
@@ -353,13 +383,13 @@
         }
 
         .today-cell {
-            border-color: #111827;
-            box-shadow: inset 0 0 0 1px #111827;
+            border-color: var(--t-accent);
+            box-shadow: inset 0 0 0 1px var(--t-accent);
         }
 
         .calendar-day {
-            font-weight: 800;
-            color: #111827;
+            font-weight: 900;
+            color: #10201f;
         }
 
         .calendar-events {
@@ -374,6 +404,12 @@
             padding: 8px 10px;
             text-decoration: none;
             font-size: 12px;
+            transition: transform .15s ease, box-shadow .15s ease;
+        }
+
+        .event-chip:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 20px rgba(15, 23, 42, .08);
         }
 
         .event-chip strong {
@@ -428,9 +464,23 @@
         }
 
         @@media (max-width: 991px) {
-            .calendar-hero {
-                align-items: flex-start;
-                flex-direction: column;
+            .calendar-hero .action-pills {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                width: 100%;
+            }
+
+            .calendar-hero .action-pills .btn:first-child,
+            .calendar-hero .action-pills .btn:nth-child(3) {
+                grid-column: 1 / -1;
+            }
+
+            .calendar-hero .action-pills .btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-height: 46px;
+                border-radius: 8px !important;
             }
 
             .calendar-weekdays,
@@ -451,6 +501,89 @@
             .event-chip {
                 padding: 6px 7px;
                 font-size: 11px;
+            }
+        }
+
+        @@media (max-width: 640px) {
+            .calendar-weekdays {
+                display: grid;
+                gap: 4px;
+            }
+
+            .calendar-weekdays div {
+                padding: 7px 2px;
+                font-size: 10px;
+            }
+
+            .calendar-grid {
+                grid-template-columns: repeat(7, minmax(0, 1fr));
+                gap: 4px;
+            }
+
+            .empty-cell {
+                display: block;
+            }
+
+            .calendar-cell {
+                min-height: 76px;
+                gap: 4px;
+                padding: 5px;
+            }
+
+            .calendar-day {
+                width: 24px;
+                height: 24px;
+                border-radius: 8px;
+                display: grid;
+                place-items: center;
+                background: #f1f5f9;
+                font-size: 11px;
+            }
+
+            .today-cell .calendar-day {
+                background: var(--t-accent);
+                color: #fff;
+            }
+
+            .payment-help .action-pills,
+            .payment-help .badge {
+                width: 100%;
+            }
+
+            .payment-help .badge {
+                justify-content: center;
+            }
+
+            .calendar-events {
+                gap: 3px;
+            }
+
+            .calendar-events .small {
+                display: none;
+            }
+
+            .event-chip {
+                min-height: 18px;
+                padding: 3px 4px;
+                border-radius: 6px;
+                font-size: 9px;
+                line-height: 1.05;
+            }
+
+            .event-chip strong {
+                display: none;
+            }
+
+            .event-chip span {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .calendar-list-item {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 6px;
             }
         }
     </style>

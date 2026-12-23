@@ -2,6 +2,9 @@ using ksp1.Models;
 using ksp1.Models.ViewModels;
 using ksp1.Security;
 using ksp1.Services;
+using ksp1.Services.Billing;
+using ksp1.Services.Trades;
+using ksp1.Ui;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -37,12 +40,24 @@ namespace ksp1.Controllers
         private readonly Context _context;
         private readonly IRealtimeEventService _realtimeEvents;
         private readonly ILogger<HomeController> _logger;
+        private readonly ITradeCatalog _trades;
+        private readonly IActiveTradeResolver _activeTrade;
+        private readonly IPlanGuard _planGuard;
 
-        public HomeController(Context context, IRealtimeEventService realtimeEvents, ILogger<HomeController> logger)
+        public HomeController(
+            Context context,
+            IRealtimeEventService realtimeEvents,
+            ILogger<HomeController> logger,
+            ITradeCatalog trades,
+            IActiveTradeResolver activeTrade,
+            IPlanGuard planGuard)
         {
             _context = context;
             _realtimeEvents = realtimeEvents;
             _logger = logger;
+            _trades = trades;
+            _activeTrade = activeTrade;
+            _planGuard = planGuard;
         }
 
         private int CurrentUserId
@@ -78,24 +93,57 @@ namespace ksp1.Controllers
 
         public async Task<IActionResult> Index()
         {
-            var bireyselAlacak = await VisibleCariler
-                .Where(x => x.Tip == "Bireysel" && x.Borc > x.Alacak)
-                .SumAsync(x => x.Borc - x.Alacak);
-            ViewBag.BireyselAlacak = bireyselAlacak;
+            return View(await BuildDashboardAsync());
+        }
 
-            var kurumsalAlacak = await VisibleCariler
-                .Where(x => x.Tip == "Kurumsal" && x.Borc > x.Alacak)
-                .SumAsync(x => x.Borc - x.Alacak);
-            ViewBag.KurumsalAlacak = kurumsalAlacak;
+        public async Task<IActionResult> Hesap()
+        {
+            var trade = await ActiveTradeAsync();
+            if (trade == null)
+            {
+                return RedirectToAction(nameof(Index));
+            }
 
-            var tedarikciBorc = await VisibleCariler
-                .Where(x => x.Tip == "Tedarikci" && x.Alacak > x.Borc)
-                .SumAsync(x => x.Alacak - x.Borc);
-            ViewBag.TedarikciBorc = tedarikciBorc;
-            var netDurum = bireyselAlacak + kurumsalAlacak - tedarikciBorc;
+            return View(await BuildDashboardAsync());
+        }
 
-            ViewBag.ToplamCari = await VisibleCariler.CountAsync();
-            var sonIslemler = await VisibleCariIslemler
+        [HttpPost]
+        public async Task<IActionResult> Bolum(string code, string? returnUrl)
+        {
+            var profile = _trades.Find(code);
+            var active = await ActiveTradeAsync();
+            var ownsTrade = active != null && !active.IsPreview;
+
+            if (profile != null && !ownsTrade)
+            {
+                TradeSelection.Remember(HttpContext, profile.Code);
+            }
+
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        private Task<ActiveTrade?> ActiveTradeAsync() => _activeTrade.ResolveAsync(User, HttpContext);
+
+        private async Task<string[]> TradeGroupsAsync() => TradeUi.Groups((await ActiveTradeAsync())?.Profile);
+
+        private async Task<TradeDashboardModel> BuildDashboardAsync()
+        {
+            var trade = await ActiveTradeAsync();
+            var groups = TradeUi.Groups(trade?.Profile);
+            var today = DateTime.Today;
+            var monthStart = new DateTime(today.Year, today.Month, 1);
+
+            var cariler = await VisibleCariler.AsNoTracking().ToListAsync();
+            var people = cariler.Where(x => TradeUi.GroupIndex(x.Tip, groups) == 0).ToList();
+            var firms = cariler.Where(x => TradeUi.GroupIndex(x.Tip, groups) == 1).ToList();
+            var suppliers = cariler.Where(x => TradeUi.GroupIndex(x.Tip, groups) == 2).ToList();
+
+            var recent = await VisibleCariIslemler
                 .Include(x => x.Cari)
                 .OrderByDescending(x => x.Tarih)
                 .ThenByDescending(x => x.Id)
@@ -103,35 +151,35 @@ namespace ksp1.Controllers
                 .AsNoTracking()
                 .ToListAsync();
 
-            var sonCrudIslemleri = await VisibleAuditLogs
-                .OrderByDescending(x => x.CreatedAt)
-                .Take(12)
+            var firmTips = TradeUi.TipsFor(groups, 1);
+            var firmRecent = await VisibleCariIslemler
+                .Include(x => x.Cari)
+                .Where(x => x.Cari != null && firmTips.Contains(x.Cari.Tip))
+                .OrderByDescending(x => x.Tarih)
+                .ThenByDescending(x => x.Id)
+                .Take(6)
                 .AsNoTracking()
                 .ToListAsync();
 
-            ViewBag.SonIslemler = sonIslemler;
-            ViewBag.SonCrudIslemleri = sonCrudIslemleri;
-            ViewBag.CanSeeAllUserActivity = IsAdmin;
-            ViewBag.ChartLabels = new[] { "Bireysel", "Kurumsal", "Tedarikci" };
-            ViewBag.ChartValues = new[] { bireyselAlacak, kurumsalAlacak, tedarikciBorc };
-            ViewBag.ChartNet = netDurum;
+            var audit = await VisibleAuditLogs
+                .OrderByDescending(x => x.CreatedAt)
+                .Take(8)
+                .AsNoTracking()
+                .ToListAsync();
 
-            var today = DateTime.Today;
-            var monthStart = new DateTime(today.Year, today.Month, 1);
             var monthlyTotals = await VisibleCariIslemler
                 .Where(x => x.Tarih.Date >= monthStart)
                 .GroupBy(x => x.IslemTuru)
                 .Select(x => new { Type = x.Key, Total = x.Sum(i => i.Tutar) })
                 .AsNoTracking()
                 .ToDictionaryAsync(x => x.Type, x => x.Total);
-            ViewBag.MonthlyChartLabels = new[] { "Satis", "Alis", "Tahsilat", "Odeme" };
-            ViewBag.MonthlyChartValues = new[]
-            {
-                monthlyTotals.GetValueOrDefault("Satis"),
-                monthlyTotals.GetValueOrDefault("Alis"),
-                monthlyTotals.GetValueOrDefault("Tahsilat"),
-                monthlyTotals.GetValueOrDefault("Odeme")
-            };
+
+            var todayTotals = await VisibleCariIslemler
+                .Where(x => x.Tarih.Date == today)
+                .GroupBy(x => x.IslemTuru)
+                .Select(x => new { Type = x.Key, Total = x.Sum(i => i.Tutar) })
+                .AsNoTracking()
+                .ToDictionaryAsync(x => x.Type, x => x.Total);
 
             var expenseTotals = await ScopedGiderler
                 .Where(x => x.Tarih.Date >= monthStart)
@@ -141,16 +189,16 @@ namespace ksp1.Controllers
                 .Take(6)
                 .AsNoTracking()
                 .ToListAsync();
-            ViewBag.ExpenseChartLabels = expenseTotals.Select(x => x.Category).ToArray();
-            ViewBag.ExpenseChartValues = expenseTotals.Select(x => x.Total).ToArray();
-            ViewBag.MonthlyExpenseTotal = expenseTotals.Sum(x => x.Total);
+            var monthExpense = await ScopedGiderler
+                .Where(x => x.Tarih.Date >= monthStart)
+                .SumAsync(x => (decimal?)x.Tutar) ?? 0;
 
-            var ownerIds = sonIslemler
+            var ownerIds = recent
                 .Select(x => x.OwnerAdminId)
-                .Concat(sonCrudIslemleri.Select(x => x.OwnerAdminId))
+                .Concat(audit.Select(x => x.OwnerAdminId))
                 .Distinct()
                 .ToList();
-            ViewBag.ActivityUserNames = await _context.Admins
+            var userNames = await _context.Admins
                 .Where(x => ownerIds.Contains(x.Id))
                 .AsNoTracking()
                 .ToDictionaryAsync(x => x.Id, x => x.KullaniciAdi);
@@ -163,7 +211,7 @@ namespace ksp1.Controllers
                 .AsNoTracking()
                 .ToListAsync();
 
-            ViewBag.YaklasanOdemeler = alisIslemleri
+            var upcoming = alisIslemleri
                 .Where(x =>
                 {
                     var dueDate = GetDueDate(x);
@@ -171,27 +219,106 @@ namespace ksp1.Controllers
                 })
                 .OrderBy(GetDueDate)
                 .ToList();
-            ViewBag.GecikenOdemeler = alisIslemleri
+            var late = alisIslemleri
                 .Where(x => GetDueDate(x).Date < today)
                 .OrderBy(GetDueDate)
                 .ToList();
 
-            return View();
+            var peopleOpen = people.Where(x => x.Borc > x.Alacak).Sum(x => x.Borc - x.Alacak);
+            var firmOpen = firms.Where(x => x.Borc > x.Alacak).Sum(x => x.Borc - x.Alacak);
+            var supplierOpen = suppliers.Where(x => x.Alacak > x.Borc).Sum(x => x.Alacak - x.Borc);
+
+            var insight = trade?.Profile.Calculate(new TradeLedger
+            {
+                MusteriAlacak = peopleOpen + firmOpen,
+                TedarikciBorc = supplierOpen,
+                AylikGider = monthExpense,
+                AylikSatis = monthlyTotals.GetValueOrDefault("Satis"),
+                AylikAlis = monthlyTotals.GetValueOrDefault("Alis"),
+                AktifCari = cariler.Count
+            }, trade.Answers);
+
+            return new TradeDashboardModel
+            {
+                Trade = trade,
+                Groups = groups,
+                PeopleLabel = trade?.Profile.PeopleLabel ?? "Müşteri",
+                FirmLabel = trade?.Profile.FirmLabel ?? "Firma",
+                SupplierLabel = trade?.Profile.SupplierLabel ?? "Tedarikçi",
+                ShopName = await ShopNameAsync(),
+                People = people,
+                Firms = firms,
+                Suppliers = suppliers,
+                TotalCari = cariler.Count,
+                Recent = recent,
+                FirmRecent = firmRecent,
+                Upcoming = upcoming,
+                Late = late,
+                Audit = audit,
+                ShowAllUsers = IsAdmin,
+                UserNames = userNames,
+                MonthSatis = monthlyTotals.GetValueOrDefault("Satis"),
+                MonthAlis = monthlyTotals.GetValueOrDefault("Alis"),
+                MonthTahsilat = monthlyTotals.GetValueOrDefault("Tahsilat"),
+                MonthOdeme = monthlyTotals.GetValueOrDefault("Odeme"),
+                TodaySatis = todayTotals.GetValueOrDefault("Satis"),
+                TodayAlis = todayTotals.GetValueOrDefault("Alis"),
+                TodayTahsilat = todayTotals.GetValueOrDefault("Tahsilat"),
+                TodayOdeme = todayTotals.GetValueOrDefault("Odeme"),
+                MonthExpense = monthExpense,
+                ExpenseLabels = expenseTotals.Select(x => x.Category).ToArray(),
+                ExpenseValues = expenseTotals.Select(x => x.Total).ToArray(),
+                Insight = insight
+            };
+        }
+
+        private async Task<string> ShopNameAsync()
+        {
+            if (string.Equals(User.FindFirstValue("AccountTable"), "Users", StringComparison.OrdinalIgnoreCase))
+            {
+                var row = await _context.Users.AsNoTracking()
+                    .Where(x => x.Id == CurrentUserId)
+                    .Select(x => new { x.BusinessName, x.FullName })
+                    .FirstOrDefaultAsync();
+                if (!string.IsNullOrWhiteSpace(row?.BusinessName))
+                {
+                    return row.BusinessName;
+                }
+
+                if (!string.IsNullOrWhiteSpace(row?.FullName))
+                {
+                    return row.FullName;
+                }
+            }
+
+            return User.Identity?.Name ?? "";
         }
 
         public async Task<IActionResult> CariListesi(string? tip)
         {
             var kategoriler = await GetCategoryNamesAsync();
-            tip = string.IsNullOrWhiteSpace(tip) ? kategoriler.FirstOrDefault() ?? "Bireysel" : tip.Trim();
+            var groups = await TradeGroupsAsync();
+            tip = string.IsNullOrWhiteSpace(tip) ? kategoriler.FirstOrDefault() ?? groups[0] : tip.Trim();
 
+            var groupIndex = TradeUi.GroupIndex(tip, groups);
+            if (groupIndex >= 0)
+            {
+                tip = groups[groupIndex];
+            }
+
+            var tips = groupIndex >= 0 ? TradeUi.TipsFor(groups, groupIndex) : new[] { tip };
             var list = await VisibleCariler
-                .Where(x => x.Tip == tip)
+                .Where(x => tips.Contains(x.Tip))
                 .OrderByDescending(x => x.KayitTarihi)
                 .AsNoTracking()
                 .ToListAsync();
 
+            var trade = await ActiveTradeAsync();
             ViewBag.Kategori = tip;
             ViewBag.Kategoriler = kategoriler;
+            ViewBag.GroupIndex = groupIndex;
+            ViewBag.Nav = TradeUi.Nav(trade?.Profile.Code);
+            ViewBag.Trade = trade;
             return View(list);
         }
 
@@ -237,6 +364,12 @@ namespace ksp1.Controllers
                 var isNew = cari.Id == 0;
                 if (isNew)
                 {
+                    var decision = await _planGuard.CanAddCariAsync(User);
+                    if (!decision.Allowed)
+                    {
+                        return Json(new { success = false, message = decision.Message, upgradeUrl = decision.UpgradeUrl });
+                    }
+
                     cari.OwnerAdminId = CurrentUserId;
                     cari.KayitTarihi = DateTime.Now;
                     cari.Borc = 0;
@@ -309,6 +442,7 @@ namespace ksp1.Controllers
 
             ViewBag.HazirKalemler = await BuildReadyItemsAsync();
             ViewBag.Birimler = DefaultUnits.ToList();
+            ViewBag.Groups = await TradeGroupsAsync();
             return View(cari);
         }
 
@@ -552,6 +686,7 @@ namespace ksp1.Controllers
             ViewBag.KategoriOzetleri = kategoriOzetleri;
             ViewBag.GiderChartLabels = kategoriOzetleri.Select(x => x.Tur).ToArray();
             ViewBag.GiderChartValues = kategoriOzetleri.Select(x => x.Toplam).ToArray();
+            ViewBag.Nav = TradeUi.Nav((await ActiveTradeAsync())?.Profile.Code);
 
             return View(await giderQuery
                 .OrderByDescending(x => x.Tarih)
@@ -600,9 +735,9 @@ namespace ksp1.Controllers
                 .Where(x => x.Tarih.Date >= monthStart)
                 .AsNoTracking()
                 .ToListAsync();
-            var kategoriSirasi = new[] { "Bireysel", "Kurumsal", "Tedarikci" };
-            var gunlukRapor = BuildPeriodReports(raporIslemleri.Where(x => x.Tarih.Date == today), x => x.Cari?.Tip ?? "Diger");
-            var aylikRapor = BuildPeriodReports(raporIslemleri, x => x.Cari?.Tip ?? "Diger");
+            var kategoriSirasi = await TradeGroupsAsync();
+            var gunlukRapor = BuildPeriodReports(raporIslemleri.Where(x => x.Tarih.Date == today), x => TradeUi.MapTip(x.Cari?.Tip, kategoriSirasi));
+            var aylikRapor = BuildPeriodReports(raporIslemleri, x => TradeUi.MapTip(x.Cari?.Tip, kategoriSirasi));
 
             var model = new RaporlarViewModel
             {
@@ -613,7 +748,7 @@ namespace ksp1.Controllers
                 GunlukIslemRaporu = gunlukRapor,
                 AylikIslemRaporu = aylikRapor,
                 Kategoriler = cariler
-                    .GroupBy(x => x.Tip)
+                    .GroupBy(x => TradeUi.MapTip(x.Tip, kategoriSirasi))
                     .OrderBy(x =>
                     {
                         var index = Array.IndexOf(kategoriSirasi, x.Key);
@@ -645,6 +780,10 @@ namespace ksp1.Controllers
                     .ToList()
             };
 
+            var reportTrade = await ActiveTradeAsync();
+            ViewBag.Groups = kategoriSirasi;
+            ViewBag.Nav = TradeUi.Nav(reportTrade?.Profile.Code);
+            ViewBag.Trade = reportTrade;
             return View(model);
         }
 
@@ -655,6 +794,9 @@ namespace ksp1.Controllers
                 .OrderBy(x => x.Ad)
                 .AsNoTracking()
                 .ToListAsync();
+            var trade = await ActiveTradeAsync();
+            ViewBag.Groups = TradeUi.Groups(trade?.Profile);
+            ViewBag.Nav = TradeUi.Nav(trade?.Profile.Code);
             return View(model);
         }
 
@@ -664,18 +806,55 @@ namespace ksp1.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> AddOdemePlani(int cariId, DateTime vadeTarihi, decimal tutar, string? aciklama)
+        public async Task<IActionResult> AddOdemePlani(int? cariId, string? cariAd, string? cariTip, DateTime vadeTarihi, decimal tutar, string? aciklama)
         {
-            if (cariId <= 0 || tutar <= 0 || vadeTarihi == DateTime.MinValue)
+            cariAd = CleanText(cariAd);
+            cariTip = CleanText(cariTip) ?? (await TradeGroupsAsync())[0];
+
+            if (tutar <= 0 || vadeTarihi == DateTime.MinValue)
             {
-                TempData["OdemePlanHata"] = "Cari, tarih ve tutar bilgisi zorunludur.";
+                TempData["OdemePlanHata"] = "Tarih ve tutar bilgisi zorunludur.";
                 return RedirectToAction(nameof(OdemeTakvimi));
             }
 
-            var cari = await ScopedCariler.FirstOrDefaultAsync(x => x.Id == cariId);
+            Cari? cari = null;
+            var selectedCariId = cariId.GetValueOrDefault();
+            if (selectedCariId > 0)
+            {
+                cari = await ScopedCariler.FirstOrDefaultAsync(x => x.Id == selectedCariId);
+            }
+
+            if (cari == null && !string.IsNullOrWhiteSpace(cariAd))
+            {
+                cari = await ScopedCariler.FirstOrDefaultAsync(x => x.Ad.ToLower() == cariAd.ToLower());
+                if (cari == null)
+                {
+                    var decision = await _planGuard.CanAddCariAsync(User);
+                    if (!decision.Allowed)
+                    {
+                        TempData["OdemePlanHata"] = decision.Message;
+                        return RedirectToAction(nameof(OdemeTakvimi));
+                    }
+
+                    cari = new Cari
+                    {
+                        OwnerAdminId = CurrentUserId,
+                        Ad = cariAd,
+                        Tip = cariTip,
+                        KayitTarihi = DateTime.Now,
+                        Borc = 0,
+                        Alacak = 0
+                    };
+
+                    _context.Cariler.Add(cari);
+                    AddAuditLog("Cari", "Create", $"{cari.Ad} odeme plani icin olusturuldu.");
+                    await EnsureCategoryExistsAsync(cari.Tip);
+                }
+            }
+
             if (cari == null)
             {
-                TempData["OdemePlanHata"] = "Cari bulunamadi.";
+                TempData["OdemePlanHata"] = "Cari secin veya isim/firma yazin.";
                 return RedirectToAction(nameof(OdemeTakvimi));
             }
 
@@ -749,8 +928,12 @@ namespace ksp1.Controllers
         private async Task<List<HazirKalemSecenekViewModel>> BuildReadyItemsAsync()
         {
             var readyItems = new Dictionary<string, HazirKalemSecenekViewModel>(StringComparer.OrdinalIgnoreCase);
+            var trade = (await ActiveTradeAsync())?.Profile;
+            var defaults = trade == null
+                ? DefaultItemOptions
+                : trade.StockItems.Select(x => new HazirKalemSecenekViewModel { Ad = x.Name, VarsayilanBirim = x.Unit }).ToArray();
 
-            foreach (var item in DefaultItemOptions)
+            foreach (var item in defaults)
             {
                 readyItems[item.Ad] = new HazirKalemSecenekViewModel
                 {
@@ -1043,7 +1226,7 @@ namespace ksp1.Controllers
 
         private async Task<List<string>> GetCategoryNamesAsync()
         {
-            var defaults = new[] { "Bireysel", "Kurumsal", "Tedarikci" };
+            var defaults = await TradeGroupsAsync();
             var saved = await VisibleCariKategorileri
                 .Select(x => x.Ad)
                 .ToListAsync();
@@ -1056,6 +1239,7 @@ namespace ksp1.Controllers
                 .Concat(saved)
                 .Concat(used)
                 .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Where(x => defaults.Contains(x, StringComparer.OrdinalIgnoreCase) || !TradeUi.IsLegacy(x))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(x => Array.IndexOf(defaults, x) == -1 ? 1 : 0)
                 .ThenBy(x => Array.IndexOf(defaults, x) == -1 ? x : Array.IndexOf(defaults, x).ToString())

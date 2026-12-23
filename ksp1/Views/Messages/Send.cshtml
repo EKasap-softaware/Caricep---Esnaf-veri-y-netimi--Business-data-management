@@ -1,15 +1,15 @@
 @{
-    ViewData["Title"] = "Admine Mesaj Gonder";
+    ViewData["Title"] = "Admine Mesaj Gönder";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
-<div class="message-hero mb-4">
+<div class="message-hero d-flex justify-content-between align-items-center gap-3 mb-4 p-4">
     <div>
-        <div class="small text-uppercase text-muted fw-bold mb-2">Destek</div>
-        <h3 class="fw-bold mb-1">Admine Mesaj Gonder</h3>
-        <small class="text-muted">Sorun, istek veya onerini direkt admin paneline ilet.</small>
+        <div class="page-eyebrow mb-2">Destek</div>
+        <h3 class="fw-bold mb-1">Admine Mesaj Gönder</h3>
+        <small class="text-muted">Sorun, istek veya önerinizi doğrudan admin paneline iletin.</small>
     </div>
-    <a href="/Home/Index" class="btn btn-outline-dark rounded-pill px-3">Genel Bakis</a>
+    <a href="/Home/Index" class="btn btn-outline-dark rounded-pill px-3">Genel Bakış</a>
 </div>
 
 @if (TempData["MessageSuccess"] != null)
@@ -28,50 +28,33 @@
                 <form action="/Messages/Send" method="post">
                     @Html.AntiForgeryToken()
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Konu</label>
-                        <input class="form-control form-control-lg" name="subject" maxlength="120" placeholder="Orn. Odeme takviminde bir sorun var" required>
+                        <label class="form-label">Konu</label>
+                        <input class="form-control form-control-lg" name="subject" maxlength="120" placeholder="Örn. Ödeme takviminde bir sorun var" required>
                     </div>
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Mesaj</label>
-                        <textarea class="form-control form-control-lg" name="body" rows="8" maxlength="2000" placeholder="Detayi buraya yaz..." required></textarea>
-                        <div class="form-text">Mesajlar veritabanina yazilmaz, uygulama dosyasinda saklanir.</div>
+                        <label class="form-label">Mesaj</label>
+                        <textarea class="form-control form-control-lg" name="body" rows="8" maxlength="2000" placeholder="Detayı buraya yazın..." required></textarea>
+                        <div class="form-text">Mesajınız admin panelinde görüntülenir.</div>
                     </div>
                     <button class="btn btn-dark rounded-pill px-4 fw-bold" type="submit">
-                        <i class="fas fa-paper-plane me-2"></i>Mesaji Gonder
+                        <i class="fas fa-paper-plane me-2"></i>Mesajı Gönder
                     </button>
                 </form>
             </div>
         </div>
     </div>
     <div class="col-xl-4">
-        <div class="card border-0 shadow-sm message-side">
+        <div class="card border-0 shadow-sm message-side h-100">
             <div class="card-body p-4">
                 <div class="side-icon mb-3"><i class="fas fa-headset"></i></div>
-                <h5 class="fw-bold">Ne yazabilirsin?</h5>
-                <p class="text-muted mb-0">Hata bildirimi, gelistirme istegi, kullanici sorunu veya uygulama hakkinda geri bildirim gonderebilirsin.</p>
+                <h5 class="fw-bold">Ne yazabilirsiniz?</h5>
+                <p class="text-muted mb-0">Hata bildirimi, geliştirme isteği, kullanıcı sorunu veya uygulama hakkında geri bildirim gönderebilirsiniz.</p>
             </div>
         </div>
     </div>
 </div>
 
 <style>
-    .message-hero {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 18px;
-        padding: 22px;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        background: #fff;
-        box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
-    }
-
-    .message-card,
-    .message-side {
-        border-radius: 8px;
-    }
-
     .side-icon {
         width: 48px;
         height: 48px;
@@ -81,12 +64,5 @@
         background: #eff6ff;
         color: #2563eb;
         font-size: 1.2rem;
-    }
-
-    @@media (max-width: 768px) {
-        .message-hero {
-            align-items: flex-start;
-            flex-direction: column;
-        }
     }
 </style>

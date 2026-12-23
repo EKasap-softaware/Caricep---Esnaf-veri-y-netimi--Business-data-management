@@ -1,0 +1,69 @@
+@using ksp1.Ui
+@model TradeDashboardModel
+@{
+    var hedef = Model.Answer("hedefMarj", 18);
+    var kayip = Model.Answer("rafKaybi", 2);
+    var reyon = Model.Answer("reyonSayisi", 8);
+    var alis = Model.MonthAlis > 0 ? Model.MonthAlis : 250000;
+    var satis = Model.MonthSatis > 0 ? Model.MonthSatis : Math.Round(alis * (1 + hedef / 100));
+}
+<section class="calc" id="hesap">
+    <div class="calc-in">
+        <div>
+            <div class="eyebrow"><i class="fas fa-percent"></i> Marj ve raf kaybı</div>
+            <h3>Raf kaybından sonra elinde ne kalıyor?</h3>
+        </div>
+        <p>Aylık alış ve satış bu ayki defterden geldi. İstersen değiştir.</p>
+        <div class="calc-fields-2">
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("alis", "Aylık alış", "TL", alis)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("satis", "Aylık satış", "TL", satis)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("rafKaybi", "Raf kaybı", "%", kayip)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("hedefMarj", "Hedef marj", "%", hedef)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("reyonSayisi", "Reyon", "reyon", reyon)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("urunAlis", "Bir ürünün alışı", "TL", 40)' />
+        </div>
+    </div>
+    <div class="calc-out">
+        <div class="calc-main">
+            <span>Raf kaybı düşülmüş net marj</span>
+            <strong data-o="net">-</strong>
+            <small data-o="netNote"></small>
+        </div>
+        <div class="calc-grid">
+            <div class="calc-cell is-bad"><span>Rafta kaybolan</span><strong data-o="loss">-</strong></div>
+            <div class="calc-cell" data-o="gapState" data-state><span>Hedefe fark</span><strong data-o="gap">-</strong></div>
+            <div class="calc-cell"><span>Reyon başı ciro</span><strong data-o="perAisle">-</strong></div>
+            <div class="calc-cell"><span>Hedef için gereken satış</span><strong data-o="needed">-</strong></div>
+        </div>
+        <div class="ticket">
+            <span class="text-muted small">Etiket fiyatı önerisi</span>
+            <strong class="fs-4" style="font-family: var(--font-head);" data-o="label">-</strong>
+            <span class="calc-note" data-o="labelNote"></span>
+        </div>
+    </div>
+</section>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const C = window.CaricepCalc;
+        C.bind('hesap', v => {
+            const kayip = C.clamp(v.rafKaybi, 0, 100) / 100;
+            const hedef = C.clamp(v.hedefMarj, 0, 95) / 100;
+            const loss = v.alis * kayip;
+            const net = C.div(v.satis - v.alis - loss, v.satis) * 100;
+            const gap = net - hedef * 100;
+            const needed = C.div(v.alis + loss, 1 - hedef);
+            const label = v.urunAlis * (1 + kayip) * (1 + hedef);
+            return {
+                net: C.pct(net),
+                netNote: 'Satış ' + C.money(v.satis) + ', alış ' + C.money(v.alis),
+                loss: C.money(loss),
+                gap: (gap >= 0 ? '+' : '') + C.pct(gap).replace('%-', '-%'),
+                gapState: gap < 0 ? 'bad' : 'good',
+                perAisle: C.money(C.div(v.satis, v.reyonSayisi)),
+                needed: C.money(needed),
+                label: C.money2(label),
+                labelNote: C.money2(v.urunAlis) + ' alış, raf kaybı ve hedef marj eklendi'
+            };
+        });
+    });
+</script>

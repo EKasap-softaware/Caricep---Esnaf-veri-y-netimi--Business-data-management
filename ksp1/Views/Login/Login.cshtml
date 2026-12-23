@@ -1,72 +1,86 @@
-﻿@{
-    Layout = null; // Login sayfasında menüler görünmesin
+@{
+    Layout = "_PublicLayout";
+    ViewData["Chrome"] = "bare";
+    ViewData["Title"] = "Giriş yap - Caricep";
+    ViewData["Description"] = "Caricep hesabına gir. Kullanıcı adın ya da e-postan ve şifrenle devam et.";
+    var returnUrl = ViewData["ReturnUrl"] as string;
 }
 
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Giriş Yap - Caricep</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body {
-            background-color: #212529;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-        }
-
-        .card {
-            width: 100%;
-            max-width: 400px;
-            border-radius: 15px;
-        }
-    </style>
-</head>
-<body>
-
-    <div class="card shadow-lg p-4">
-        <div class="text-center mb-4">
-            <h3 class="fw-bold text-primary">Caricep</h3>
-            <p class="text-muted">Cari yönetim paneli girişi</p>
+<div class="auth" id="auth">
+    <aside class="auth-art">
+        <a class="brand" href="/"><img src="/images/caricep-icon.svg" alt="" width="36" height="36" /> <span>Caricep</span></a>
+        <div class="art-body">
+            <div class="art-ic"><i class="fa-solid fa-book-open"></i></div>
+            <h1>Cari defterine hoş geldin.</h1>
+            <p class="art-sub">Kimden ne alacaksın, kime ne ödeyeceksin, bu ay ne kazandın.</p>
+            <ul>
+                <li><i class="fa-solid fa-check"></i>Müşteri, firma ve tedarikçi hesapları</li>
+                <li><i class="fa-solid fa-check"></i>Ödeme takvimi ve WhatsApp hatırlatma</li>
+                <li><i class="fa-solid fa-check"></i>Gider, rapor ve Excel'e aktarma</li>
+            </ul>
         </div>
-        @if (ViewBag.Hata != null)
-        {
-            <div class="alert alert-danger text-center">@ViewBag.Hata</div>
-        }
-        @if (TempData["Basari"] != null)
-        {
-            <div class="alert alert-success text-center">@TempData["Basari"]</div>
-        }
+        <div class="art-foot">&copy; @DateTime.Now.Year Caricep</div>
+        <i class="fa-solid fa-book-open ghost-ic" aria-hidden="true"></i>
+    </aside>
 
-        <form action="/giris" method="post">
-            @Html.AntiForgeryToken()
-
-            <div class="mb-3">
-                <h3>Not:Önceden Kayıt olanlar için->Güncellemeler sebebi ile tekrar kayıt olunuz 1 yıllık ücretsiz hizmetin keyfini çıkartın</h3>
-                <label class="form-label">Kullanıcı Adı</label>
-                <input type="text" name="KullaniciAdi" class="form-control" required placeholder="admin">
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label">Şifre</label>
-                <input type="password" name="Sifre" class="form-control" required placeholder="******">
-            </div>
-
-            <button type="submit" class="btn btn-danger w-100 py-2">Giriş Yap</button>
-        </form>
-
-        <div class="text-center mt-3">
-            <span class="text-muted small">Hesabın yok mu?</span>
-            <a href="/kayit" class="fw-semibold text-decoration-none ms-1">Kayıt Ol</a>
+    <main class="auth-main">
+        <div class="auth-top">
+            <a class="back" href="/"><i class="fa-solid fa-arrow-left"></i> Ana sayfa</a>
+            <span class="alt">Hesabın yok mu? <a href="/kayit">Kayıt ol</a></span>
         </div>
 
-        <div class="text-center mt-3 text-muted small">
-            &copy; @DateTime.Now.Year Tüm Hakları Saklıdır
-        </div>
-    </div>
+        <div class="auth-box">
+            @if (ViewBag.Hata != null)
+            {
+                <div class="alert alert-err"><i class="fa-solid fa-circle-exclamation"></i><span>@ViewBag.Hata</span></div>
+            }
+            @if (TempData["Basari"] != null)
+            {
+                <div class="alert alert-ok"><i class="fa-solid fa-circle-check"></i><span>@TempData["Basari"]</span></div>
+            }
+            @if (ViewBag.PendingEmail != null)
+            {
+                <form action="/eposta-yeniden" method="post" style="margin-bottom:18px;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="email" value="@ViewBag.PendingEmail" />
+                    <button type="submit" class="btn btn-ghost btn-block"><i class="fa-solid fa-envelope"></i> Doğrulama bağlantısını yeniden gönder</button>
+                </form>
+            }
 
-</body>
-</html>
+            <form action="/giris" method="post" id="loginForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+                <section class="wiz-step show" data-step="1">
+                    <h2>Tekrar hoş geldin</h2>
+                    <p class="sub">Kullanıcı adın ya da e-postan ve şifrenle gir.</p>
+                    <div class="form-stack" style="margin-top:24px;">
+                        <div class="field">
+                            <label for="KullaniciAdi">Kullanıcı adı veya e-posta</label>
+                            <div class="input-icon">
+                                <i class="fa-regular fa-user"></i>
+                                <input id="KullaniciAdi" type="text" name="KullaniciAdi" value="@ViewBag.FormUser" autocomplete="username" required autofocus />
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="Sifre">Şifre</label>
+                            <div class="input-icon">
+                                <i class="fa-solid fa-lock"></i>
+                                <input id="Sifre" type="password" name="Sifre" autocomplete="current-password" required />
+                            </div>
+                        </div>
+                        <label class="check">
+                            <input type="checkbox" name="beniHatirla" value="true" checked />
+                            <input type="hidden" name="beniHatirla" value="false" />
+                            Beni hatırla
+                        </label>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary btn-lg">Giriş yap <i class="fa-solid fa-arrow-right"></i></button>
+                    </div>
+                    <p class="auth-note">Yeni misin? <a href="/kayit">Ücretsiz hesap aç</a></p>
+                </section>
+            </form>
+        </div>
+    </main>
+</div>

@@ -1,14 +1,14 @@
 {
-  "name": "Caricep",
+  "name": "Caricep - Beş esnaf paneli",
   "short_name": "Caricep",
-  "description": "Cari hesap, borç-alacak, tahsilat, ödeme takvimi ve rapor yönetimi için cepte kullanılabilen PWA.",
+  "description": "Pastane, kasap, market, manav ve lokanta için ayrı hesap, cari takip ve ödeme takvimi.",
   "id": "/?source=pwa",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "browser"],
-  "background_color": "#f8faf9",
-  "theme_color": "#0f766e",
+  "background_color": "#f3f5f3",
+  "theme_color": "#10231f",
   "orientation": "portrait-primary",
   "categories": ["business", "finance", "productivity"],
   "lang": "tr-TR",
@@ -71,16 +71,23 @@
   ],
   "shortcuts": [
     {
-      "name": "Giriş Yap",
-      "short_name": "Giriş",
-      "description": "Caricep hesabınıza giriş yapın",
-      "url": "/giris",
+      "name": "Panele Git",
+      "short_name": "Panel",
+      "description": "Cari hesap özetinizi açın.",
+      "url": "/Home/Index",
       "icons": [{ "src": "/images/icon-192x192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Ücretsiz Dene",
-      "short_name": "Dene",
-      "description": "Yeni Caricep hesabı oluşturun",
+      "name": "Ödeme Takvimi",
+      "short_name": "Takvim",
+      "description": "Yaklaşan ödeme ve tahsilatları görün.",
+      "url": "/Home/OdemeTakvimi",
+      "icons": [{ "src": "/images/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Yeni Hesap Aç",
+      "short_name": "Kayıt",
+      "description": "Yeni Caricep hesabı oluşturun.",
       "url": "/kayit",
       "icons": [{ "src": "/images/icon-192x192.png", "sizes": "192x192" }]
     }

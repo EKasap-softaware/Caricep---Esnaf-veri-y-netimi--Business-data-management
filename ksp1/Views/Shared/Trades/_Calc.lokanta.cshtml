@@ -1,0 +1,74 @@
+@using ksp1.Ui
+@model TradeDashboardModel
+@{
+    var masa = Model.Answer("masaSayisi", 12);
+    var tur = Model.Answer("gunlukTur", 2);
+    var adisyon = Model.Answer("ortalamaAdisyon", 150);
+    var hedef = Model.Answer("mutfakHedef", 32);
+}
+<section class="calc" id="hesap" data-satis="@TradeDashboardModel.Js(Model.MonthSatis)" data-alis="@TradeDashboardModel.Js(Model.MonthAlis)">
+    <div class="calc-in">
+        <div>
+            <div class="eyebrow"><i class="fas fa-chair"></i> Masa ve adisyon</div>
+            <h3>Salon dolarsa ayda ne kadar döner?</h3>
+        </div>
+        <p>Masa, tur ve adisyonu yaz. Doluluk bu ayki satışından hesaplanır.</p>
+        <div class="calc-fields-2">
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("masaSayisi", "Masa", "masa", masa)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("gunlukTur", "Günlük tur", "tur", tur)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("ortalamaAdisyon", "Ortalama adisyon", "TL", adisyon)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("mutfakHedef", "Mutfak hedefi", "%", hedef)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("acikGun", "Ayda açık gün", "gün", 30)' />
+        </div>
+        <div class="formula"><i class="fas fa-square-root-variable"></i><span>Kapasite = masa × tur × adisyon × gün</span></div>
+    </div>
+    <div class="calc-out">
+        <div class="calc-main">
+            <span>Aylık salon kapasitesi</span>
+            <strong data-o="capacity">-</strong>
+            <small data-o="capacityNote"></small>
+        </div>
+        <div class="calc-bar">
+            <div class="table-row" data-tables></div>
+            <div class="calc-bar-legend">
+                <span><i></i>Bu ayki doluluk <b data-o="fill"></b></span>
+                <span data-o="coversNote"></span>
+            </div>
+        </div>
+        <div class="calc-grid">
+            <div class="calc-cell"><span>Günlük kapasite</span><strong data-o="daily">-</strong></div>
+            <div class="calc-cell" data-o="kitchenState" data-state><span>Mutfak maliyeti bu ay</span><strong data-o="kitchen">-</strong></div>
+            <div class="calc-cell"><span>Mutfağa ayrılabilecek</span><strong data-o="budget">-</strong></div>
+            <div class="calc-cell"><span>Adisyon başı mutfak payı</span><strong data-o="perTicket">-</strong></div>
+        </div>
+    </div>
+</section>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const C = window.CaricepCalc;
+        const root = document.getElementById('hesap');
+        C.bind(root, (v, d) => {
+            const satis = parseFloat(d.satis) || 0;
+            const alis = parseFloat(d.alis) || 0;
+            const tur = v.gunlukTur || 1;
+            const hedef = C.clamp(v.mutfakHedef, 0, 100);
+            const daily = v.masaSayisi * tur * v.ortalamaAdisyon;
+            const capacity = daily * (v.acikGun || 30);
+            const fill = C.div(satis, capacity) * 100;
+            const kitchen = C.div(alis, satis) * 100;
+            const shown = Math.min(Math.round(v.masaSayisi), 36);
+            C.dots(root.querySelector('[data-tables]'), shown, shown * C.clamp(fill, 0, 100) / 100);
+            return {
+                capacity: C.money(capacity),
+                capacityNote: C.number(v.masaSayisi * tur, 'kapak') + ' her gün, adisyon ' + C.money(v.ortalamaAdisyon),
+                fill: satis > 0 ? C.pct(fill) : 'satış yok',
+                coversNote: shown < v.masaSayisi ? 'İlk ' + shown + ' masa gösteriliyor' : '',
+                daily: C.money(daily),
+                kitchen: satis > 0 ? C.pct(kitchen) : '-',
+                kitchenState: satis > 0 ? (kitchen > hedef ? 'bad' : 'good') : '',
+                budget: C.money(capacity * hedef / 100),
+                perTicket: C.money(v.ortalamaAdisyon * hedef / 100)
+            };
+        });
+    });
+</script>

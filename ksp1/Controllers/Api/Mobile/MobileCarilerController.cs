@@ -1,6 +1,7 @@
 using ksp1.Models;
 using ksp1.Models.ApiResponses;
 using ksp1.Services;
+using ksp1.Services.Billing;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,10 +20,12 @@ namespace ksp1.Controllers.Api.Mobile
         };
 
         private readonly IRealtimeEventService _realtimeEvents;
+        private readonly IPlanGuard _planGuard;
 
-        public MobileCarilerController(Context context, IRealtimeEventService realtimeEvents) : base(context)
+        public MobileCarilerController(Context context, IRealtimeEventService realtimeEvents, IPlanGuard planGuard) : base(context)
         {
             _realtimeEvents = realtimeEvents;
+            _planGuard = planGuard;
         }
 
         [HttpGet("kategoriler")]
@@ -110,6 +113,37 @@ namespace ksp1.Controllers.Api.Mobile
             return Success(response);
         }
 
+        /// <summary>Borcu olan cariye gönderilecek WhatsApp hatırlatma mesajı ve linki.</summary>
+        [HttpGet("{id:int}/hatirlatma")]
+        public async Task<IActionResult> GetReminder(int id)
+        {
+            var decision = await _planGuard.CanUseAsync(User, PlanFeatures.Reminders);
+            if (!decision.Allowed)
+            {
+                return Failure(decision.Message, StatusCodes.Status403Forbidden);
+            }
+
+            var reminder = await ReminderService.BuildAsync(Context, CurrentUserId, id);
+            if (!reminder.Ok)
+            {
+                return Failure(reminder.Message);
+            }
+
+            var cari = await FindOwnedCariAsync(id);
+            if (cari != null)
+            {
+                ReminderService.LogSent(Context, CurrentUserId, CurrentUsername, cari.Id, cari.Ad, cari.Borc - cari.Alacak);
+                await Context.SaveChangesAsync();
+            }
+
+            return Success(new MobileReminderResponse
+            {
+                Phone = reminder.Phone ?? string.Empty,
+                Text = reminder.Text ?? string.Empty,
+                WhatsAppUrl = reminder.WhatsAppUrl ?? string.Empty
+            }, reminder.Message);
+        }
+
         [HttpPost]
         public async Task<IActionResult> CreateCari([FromBody] MobileSaveCariRequest request)
         {
@@ -119,6 +153,12 @@ namespace ksp1.Controllers.Api.Mobile
             if (string.IsNullOrWhiteSpace(tip) || string.IsNullOrWhiteSpace(ad))
             {
                 return Failure("Cari tipi ve adi zorunludur.");
+            }
+
+            var decision = await _planGuard.CanAddCariAsync(User);
+            if (!decision.Allowed)
+            {
+                return Failure(decision.Message);
             }
 
             var cari = new Cari
@@ -474,7 +514,7 @@ namespace ksp1.Controllers.Api.Mobile
 
         private async Task<List<string>> GetCategoryNamesAsync()
         {
-            var defaults = new[] { "Bireysel", "Kurumsal", "Tedarikci" };
+            var defaults = await AccountGroupsAsync();
             var saved = await ScopedCariKategorileri
                 .Select(x => x.Ad)
                 .ToListAsync();

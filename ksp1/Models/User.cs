@@ -37,6 +37,23 @@ namespace ksp1.Models
         // *** MUHASEBESİ ***
         public string? BusinessType { get; set; } = "Perakende"; // Perakende, Toptan, Hizmet, vs
 
+        [StringLength(32)]
+        public string? TradeCode { get; set; }
+
+        [StringLength(120)]
+        public string? BusinessName { get; set; }
+
+        public string? TradeAnswersJson { get; set; }
+
+        public bool EmailConfirmed { get; set; } = true;
+
+        [StringLength(128)]
+        public string? EmailVerificationTokenHash { get; set; }
+
+        public DateTime? EmailVerificationExpiresUtc { get; set; }
+
+        public bool LegacyPlanAccess { get; set; }
+
         [Required]
         [StringLength(20)]
         public string Role { get; set; } = "User"; // User, Admin

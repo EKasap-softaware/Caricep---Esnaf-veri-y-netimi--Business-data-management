@@ -15,16 +15,22 @@ namespace ksp1.Controllers.Api.Mobile
         [HttpGet]
         public async Task<IActionResult> GetDashboard()
         {
+            // Gruplar web ile aynı: [0] müşteri, [1] firma, [2] tedarikçi (eski adlar dahil).
+            var groups = await AccountGroupsAsync();
+            var musteriTips = ksp1.Ui.TradeUi.TipsFor(groups, 0);
+            var firmaTips = ksp1.Ui.TradeUi.TipsFor(groups, 1);
+            var tedarikciTips = ksp1.Ui.TradeUi.TipsFor(groups, 2);
+
             var bireyselAlacak = await VisibleCariler
-                .Where(x => x.Tip == "Bireysel" && x.Borc > x.Alacak)
+                .Where(x => musteriTips.Contains(x.Tip) && x.Borc > x.Alacak)
                 .SumAsync(x => x.Borc - x.Alacak);
 
             var kurumsalAlacak = await VisibleCariler
-                .Where(x => x.Tip == "Kurumsal" && x.Borc > x.Alacak)
+                .Where(x => firmaTips.Contains(x.Tip) && x.Borc > x.Alacak)
                 .SumAsync(x => x.Borc - x.Alacak);
 
             var tedarikciBorc = await VisibleCariler
-                .Where(x => x.Tip == "Tedarikci" && x.Alacak > x.Borc)
+                .Where(x => tedarikciTips.Contains(x.Tip) && x.Alacak > x.Borc)
                 .SumAsync(x => x.Alacak - x.Borc);
 
             var sonIslemler = await VisibleCariIslemler

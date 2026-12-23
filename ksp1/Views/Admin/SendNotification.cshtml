@@ -1,51 +1,66 @@
-
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Bildirim Gönder";
 }
 
-<h2>Bildirim Gönder</h2>
-<form id="notificationForm">
-    <div class="form-group">
-        <label for="message">Mesaj</label>
-        <input type="text" class="form-control" id="message" name="message" required maxlength="200" />
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+            <div>
+                <div class="small text-uppercase text-muted fw-bold mb-2">Yönetim</div>
+                <h3 class="fw-bold mb-1">Bildirim Gönder</h3>
+                <p class="text-muted mb-0">Aktif kullanıcılara panel içi ve izin verdiyse tarayıcı bildirimi gönderin.</p>
+            </div>
+            <button data-request-notifications class="btn btn-outline-dark rounded-pill px-3" type="button">
+                <i class="fas fa-bell me-2"></i>Bu Cihazda Bildirimi Aç
+            </button>
+        </div>
+
+        <form id="notificationForm" class="row g-3">
+            <div class="col-12">
+                <label for="message" class="form-label fw-bold">Mesaj</label>
+                <textarea class="form-control form-control-lg" id="message" name="message" rows="3" required maxlength="200" placeholder="Örn. Bugün saat 18.00'de bakım yapılacaktır."></textarea>
+                <div class="form-text">En fazla 200 karakter. Kısa ve net yazmak daha iyi çalışır.</div>
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-success px-4 fw-bold">
+                    <i class="fas fa-paper-plane me-2"></i>Gönder
+                </button>
+                <button type="button" class="btn btn-light border px-4" onclick="document.getElementById('message').value=''">Temizle</button>
+            </div>
+        </form>
+
+        <div id="result" class="mt-3"></div>
     </div>
-    <button type="submit" class="btn btn-primary">Gönder</button>
-</form>
-<div id="result" class="mt-3"></div>
+</div>
 
 @section Scripts {
-<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
 <script>
-    document.getElementById('notificationForm').onsubmit = async function(e) {
-        e.preventDefault();
-        const message = document.getElementById('message').value;
-        const formData = new FormData();
-        formData.append('message', message);
-        const res = await fetch('/api/notification/send', { method: 'POST', body: formData });
-        const json = await res.json();
-        document.getElementById('result').innerText = json.success ? 'Bildirim gönderildi!' : 'Hata oluştu';
-    };
+    document.getElementById('notificationForm').addEventListener('submit', async function (event) {
+        event.preventDefault();
 
-    // Bildirimleri almak için SignalR bağlantısı
-    const connection = new signalR.HubConnectionBuilder()
-        .withUrl('/notificationHub')
-        .build();
+        const submitButton = this.querySelector('button[type="submit"]');
+        const result = document.getElementById('result');
+        const formData = new FormData(this);
 
-    connection.on('ReceiveNotification', function(message) {
-        // Tarayıcı bildirimi
-        if (Notification.permission === 'granted') {
-            new Notification('Yeni Bildirim', { body: message });
-        } else if (Notification.permission !== 'denied') {
-            Notification.requestPermission().then(function (permission) {
-                if (permission === 'granted') {
-                    new Notification('Yeni Bildirim', { body: message });
-                }
-            });
+        submitButton.disabled = true;
+        result.innerHTML = '<div class="alert alert-info mb-0">Bildirim gönderiliyor...</div>';
+
+        try {
+            const response = await fetch('/api/notification/send', { method: 'POST', body: formData });
+            const json = await response.json();
+
+            if (!response.ok || !json.success) {
+                throw new Error(json.message || 'Bildirim gönderilemedi.');
+            }
+
+            result.innerHTML = '<div class="alert alert-success mb-0">Bildirim gönderildi.</div>';
+            this.reset();
+        } catch (error) {
+            result.innerHTML = `<div class="alert alert-danger mb-0">${error.message || 'Hata oluştu.'}</div>`;
+        } finally {
+            submitButton.disabled = false;
         }
-        // Ayrıca ekrana da yaz
-        alert('Bildirim: ' + message);
     });
-    connection.start();
 </script>
 }

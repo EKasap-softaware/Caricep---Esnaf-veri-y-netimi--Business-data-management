@@ -361,3 +361,10 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Yerel yedekler ve arsiv (ayar dosyasi/sifre icerebilir)
+_yedek_*/
+_arsiv/
+
+# Calisma sirasinda olusan gizli anahtarlar ve gonderilmemis e-postalar
+ksp1/App_Data/Keys/
+ksp1/App_Data/outbox/

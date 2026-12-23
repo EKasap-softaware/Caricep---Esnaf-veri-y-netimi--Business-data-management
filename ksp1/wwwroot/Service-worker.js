@@ -1,10 +1,11 @@
-const CACHE_NAME = 'caricep-v1.0.4';
+const CACHE_NAME = 'caricep-v1.1.0';
 const AUTH_PATHS = ['/giris', '/kayit'];
 
 const CORE_ASSETS = [
     '/',
     '/offline.html',
     '/manifest.json',
+    '/css/site.css',
     '/js/site.js',
     '/lib/bootstrap/bootstrap.min.css',
     '/images/caricep-icon.svg',
@@ -105,16 +106,17 @@ self.addEventListener('fetch', event => {
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();
+    const targetUrl = event.notification.data?.url || '/Home/Index';
 
     event.waitUntil(
         clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
             for (const client of windowClients) {
                 if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-                    return client.focus();
+                    return client.focus().then(() => client.navigate ? client.navigate(targetUrl) : client);
                 }
             }
 
-            return clients.openWindow ? clients.openWindow('/') : undefined;
+            return clients.openWindow ? clients.openWindow(targetUrl) : undefined;
         })
     );
 });

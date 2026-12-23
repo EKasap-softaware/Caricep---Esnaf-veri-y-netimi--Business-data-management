@@ -1,190 +1,652 @@
-@model List<ksp1.Models.ViewModels.UserManagementViewModel>
+@using ksp1.Controllers
+@using ksp1.Services.Billing
+@model AdminUsersPage
 @{
-    ViewData["Title"] = "Kullanıcı Yönetimi";
+    ViewData["Title"] = "Kullanıcılar";
     Layout = "~/Views/Shared/_Layout.cshtml";
-    var currentUsername = ViewBag.CurrentUsername as string ?? "";
+    var back = Context.Request.Path + Context.Request.QueryString;
+    var mesaj = TempData["UsersMesaj"] as string;
+    var hata = TempData["UsersHata"] as string;
+    var previewUrl = TempData["UsersPreviewUrl"] as string;
+
+    string FilterUrl(string? esnaf = null, string? dogrulama = null, string? durum = null, bool keep = true)
+    {
+        var parts = new List<string>();
+        var e = esnaf ?? (keep ? Model.Trade : null);
+        var d = dogrulama ?? (keep ? Model.Verified : null);
+        var s = durum ?? (keep ? Model.State : null);
+        if (!string.IsNullOrWhiteSpace(e) && e != "*") parts.Add("esnaf=" + Uri.EscapeDataString(e));
+        if (!string.IsNullOrWhiteSpace(d) && d != "*") parts.Add("dogrulama=" + Uri.EscapeDataString(d));
+        if (!string.IsNullOrWhiteSpace(s) && s != "*") parts.Add("durum=" + Uri.EscapeDataString(s));
+        if (keep && !string.IsNullOrWhiteSpace(Model.Query)) parts.Add("q=" + Uri.EscapeDataString(Model.Query));
+        return "/Users/Index" + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
+    }
+
+    bool IsTrade(string? code) => string.Equals(Model.Trade ?? "", code ?? "", StringComparison.OrdinalIgnoreCase);
 }
 
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-    <div>
-        <h3 class="fw-bold mb-1"><i class="fas fa-user-shield text-primary me-2"></i>Kullanıcı Yönetimi</h3>
-        <small class="text-muted">Sisteme giriş yapabilen kullanıcıları buradan yönetin.</small>
-    </div>
-    <button class="btn btn-primary rounded-pill px-4 fw-bold" type="button" onclick="openUserModal()">
-        <i class="fas fa-plus me-2"></i>Yeni Kullanıcı
-    </button>
-</div>
+<style>
+    /* Caricep yönetim paneli: marka renkleri caricep-theme.css'ten gelir */
+    .adm { color: var(--ink); }
+    .adm h1, .adm h2, .adm .adm-num { font-family: var(--font-head); }
+    .adm-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 22px; }
+    .adm-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--t-accent); }
+    .adm-head h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; margin: 6px 0 2px; }
+    .adm-head p { color: var(--muted); margin: 0; }
+    .adm-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+    .adm-btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; padding: 10px 16px; font-weight: 600; font-size: .9rem; border: 1px solid transparent; text-decoration: none; cursor: pointer; transition: background .15s, border-color .15s; }
+    .adm-btn-accent { background: var(--t-accent); color: #fff; box-shadow: 0 6px 16px -8px rgba(15, 118, 110, .7); }
+    .adm-btn-accent:hover { background: var(--t-strong); color: #fff; }
+    .adm-btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+    .adm-btn-ghost:hover { background: var(--surface-2); color: var(--ink); }
+    .adm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .adm-stat { position: relative; padding: 18px 18px 16px 72px; min-height: 86px; text-decoration: none; color: inherit; display: block; transition: border-color .15s, box-shadow .15s; }
+    .adm-stat:hover { border-color: var(--t-line); color: inherit; box-shadow: var(--shadow-lg); }
+    .adm-stat.is-on { border-color: var(--t-accent); box-shadow: 0 0 0 3px var(--t-ring); }
+    .adm-stat small { color: var(--muted); font-weight: 500; }
+    .adm-stat-ic { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--t-soft); color: var(--t-accent); }
+    .adm-stat-ic.is-green { background: var(--green-soft); color: var(--green); }
+    .adm-stat-ic.is-amber { background: var(--amber-soft); color: var(--amber); }
+    .adm-stat-ic.is-gray { background: #eef1ef; color: var(--muted); }
+    .adm-stat.is-hero { background: var(--brand-ink); border-color: var(--brand-ink); color: #fff; }
+    .adm-stat.is-hero small { color: rgba(255, 255, 255, .6); }
+    .adm-stat.is-hero .adm-stat-ic { background: rgba(45, 212, 191, .16); color: var(--brand-teal); }
+    .adm-stat.is-hero.is-on { box-shadow: 0 0 0 3px rgba(45, 212, 191, .35); }
+    .adm-num { font-size: 1.7rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .adm-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .adm-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: .85rem; font-weight: 500; text-decoration: none; }
+    .adm-chip:hover { color: var(--ink); border-color: var(--tr, var(--t-accent)); }
+    .adm-chip.is-on { background: var(--trs, var(--t-soft)); border-color: var(--tr, var(--t-accent)); }
+    .adm-chip .adm-count { color: var(--muted); font-size: .78rem; }
+    .adm-dot { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--trs, #eef1ef); color: var(--tr, var(--muted)); font-size: .78rem; flex: none; }
+    .adm-filter { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(140px, 1fr)) auto; gap: 10px; padding: 12px; margin-bottom: 16px; align-items: center; }
+    .adm-filter .form-control, .adm-filter .form-select { border-radius: 12px; border-color: var(--line); font-size: .9rem; min-height: 42px; background-color: var(--surface-2); }
+    .adm-filter [hidden] { display: none !important; }
+    @@media (max-width: 900px) { .adm-filter { grid-template-columns: 1fr 1fr; } }
+    @@media (max-width: 575.98px) { .adm-filter { grid-template-columns: 1fr; } .adm-head h1 { font-size: 1.45rem; } }
+    .adm-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: .9rem; }
+    .adm-table th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; background: var(--surface-2); padding: 12px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .adm-table th:first-child { border-top-left-radius: 18px; }
+    .adm-table th:last-child { border-top-right-radius: 18px; }
+    .adm-table td { padding: 14px 16px; border-bottom: 1px solid #eef2f0; vertical-align: middle; }
+    .adm-table tbody tr { transition: background .12s; }
+    .adm-table tbody tr:hover td { background: #f8faf9; }
+    .adm-table tr:last-child td { border-bottom: 0; }
+    .adm-table tr.is-passive td { background: #fafbfa; color: #8a958f; }
+    .adm-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .adm-av { width: 38px; height: 38px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--t-soft); color: var(--t-strong); font-family: var(--font-head); font-weight: 700; }
+    tr.is-passive .adm-av { background: #eef1ef; color: var(--muted); }
+    .adm-trade { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--trs, #eef1ef); color: var(--tr, var(--muted)); font-weight: 600; font-size: .8rem; white-space: nowrap; }
+    .adm-trade .adm-dot { background: #fff; width: 24px; height: 24px; }
+    .adm-sub { color: var(--muted); font-size: .8rem; }
+    .adm-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .74rem; font-weight: 600; white-space: nowrap; }
+    .adm-badge.ok { background: var(--green-soft); color: var(--green); }
+    .adm-badge.warn { background: var(--amber-soft); color: var(--amber); }
+    .adm-badge.bad { background: var(--red-soft); color: var(--red); }
+    .adm-badge.info { background: var(--blue-soft); color: var(--blue); }
+    .adm-badge.muted { background: #eef1ef; color: var(--ink-2); }
+    .adm-actions .dropdown-menu { border-radius: 14px; border-color: var(--line); box-shadow: var(--shadow-lg); padding: 6px; min-width: 250px; }
+    .adm-actions .dropdown-item { border-radius: 10px; font-size: .88rem; padding: 8px 10px; display: flex; gap: 10px; align-items: center; width: 100%; background: none; border: 0; text-align: left; }
+    .adm-actions .dropdown-item:hover { background: var(--surface-2); }
+    .adm-actions .dropdown-item i { width: 16px; color: var(--muted); }
+    .adm-actions .dropdown-item.text-danger i { color: inherit; }
+    .adm-icon-btn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: inline-grid; place-items: center; color: var(--ink-2); }
+    .adm-icon-btn:hover { background: var(--surface-2); border-color: var(--t-line); }
+    .adm-alert { border-radius: 14px; padding: 12px 16px; margin-bottom: 14px; font-size: .9rem; display: flex; gap: 10px; align-items: flex-start; }
+    .adm-alert.ok { background: var(--green-soft); color: var(--green); border: 1px solid #bfe6d2; }
+    .adm-alert.bad { background: var(--red-soft); color: var(--red); border: 1px solid #f5c9c0; }
+    .adm-alert.info { background: var(--t-soft); color: var(--ink); border: 1px solid var(--t-line); }
+    .adm-preview { display: flex; gap: 8px; margin-top: 8px; }
+    .adm-preview input { flex: 1; min-width: 0; border-radius: 10px; border: 1px solid var(--line-strong); padding: 6px 10px; font-size: .82rem; background: #fff; }
+    .adm-empty { text-align: center; padding: 52px 16px; color: var(--muted); }
+    .adm-empty i { font-size: 1.8rem; margin-bottom: 10px; color: var(--line-strong); }
+    .adm-trade-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .adm-trade-pick label { border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; }
+    .adm-trade-pick input { display: none; }
+    .adm-trade-pick input:checked + label { border-color: var(--tr); background: var(--trs); box-shadow: 0 0 0 3px var(--trs); }
+    .adm .modal-content { border-radius: 20px; border: 0; box-shadow: var(--shadow-lg); }
+    .adm .modal-header, .adm .modal-footer { border-color: var(--line); }
+    .adm .form-control, .adm .form-select { border-radius: 12px; }
+    .adm-foot { color: var(--muted); font-size: .8rem; padding: 12px 16px; border-top: 1px solid var(--line); }
+</style>
 
-<div class="card border-0 shadow-sm">
-    <div class="table-responsive">
-        <table class="table align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Kullanıcı Adı</th>
-                    <th>Rol</th>
-                    <th>Kaynak</th>
-                    <th>Durum</th>
-                    <th class="text-end">İşlem</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (Model.Count == 0)
+<div class="adm">
+    <div id="admToken" hidden>@Html.AntiForgeryToken()</div>
+
+    <div class="adm-head page-head">
+        <div>
+            <div class="adm-eyebrow"><i class="fa-solid fa-shield-halved"></i> Yönetim</div>
+            <h1>Kullanıcılar</h1>
+            <p>Caricep hesaplarını, e-posta doğrulamalarını@(ksp1.Services.Billing.BillingSwitch.Enabled ? " ve paketleri" : "") buradan yönet.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            @if (ksp1.Services.Billing.BillingSwitch.Enabled)
+            {
+                <a class="adm-btn adm-btn-ghost" href="/yonetim/abonelikler"><i class="fa-solid fa-receipt"></i>Abonelikler</a>
+            }
+            <button class="adm-btn adm-btn-accent btn-accent" type="button" onclick="admOpenUser()"><i class="fa-solid fa-plus"></i>Yeni kullanıcı</button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(mesaj))
+    {
+        <div class="adm-alert ok">
+            <i class="fa-solid fa-circle-check mt-1"></i>
+            <div class="flex-grow-1">
+                @mesaj
+                @if (!string.IsNullOrWhiteSpace(previewUrl))
                 {
-                    <tr>
-                        <td colspan="5" class="text-center text-muted py-5">Henüz kullanıcı bulunmuyor.</td>
-                    </tr>
+                    <div class="adm-preview">
+                        <input id="admPreviewUrl" value="@previewUrl" readonly onclick="this.select()" />
+                        <button class="adm-btn adm-btn-ghost py-1" type="button" onclick="admCopy('admPreviewUrl', this)"><i class="fa-regular fa-copy"></i>Kopyala</button>
+                    </div>
                 }
-                else
-                {
-                    foreach (var item in Model)
+            </div>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(hata))
+    {
+        <div class="adm-alert bad"><i class="fa-solid fa-circle-exclamation mt-1"></i><div>@hata</div></div>
+    }
+
+    <div class="adm-stats">
+        <a class="adm-card adm-stat is-hero @(string.IsNullOrWhiteSpace(Model.Verified) && string.IsNullOrWhiteSpace(Model.State) ? "is-on" : "")" href="@FilterUrl(dogrulama: "*", durum: "*")">
+            <span class="adm-stat-ic"><i class="fa-solid fa-users"></i></span>
+            <small>Toplam hesap</small>
+            <div class="adm-num">@Model.Total</div>
+        </a>
+        <a class="adm-card adm-stat @(Model.Verified == "evet" ? "is-on" : "")" href="@FilterUrl(dogrulama: "evet")">
+            <span class="adm-stat-ic is-green"><i class="fa-solid fa-circle-check"></i></span>
+            <small>E-postası doğrulanmış</small>
+            <div class="adm-num">@Model.VerifiedCount</div>
+        </a>
+        <a class="adm-card adm-stat @(Model.Verified == "hayir" ? "is-on" : "")" href="@FilterUrl(dogrulama: "hayir")">
+            <span class="adm-stat-ic is-amber"><i class="fa-regular fa-envelope"></i></span>
+            <small>Doğrulama bekleyen</small>
+            <div class="adm-num">@Model.UnverifiedCount</div>
+        </a>
+        <a class="adm-card adm-stat @(Model.State == "pasif" ? "is-on" : "")" href="@FilterUrl(durum: "pasif")">
+            <span class="adm-stat-ic is-gray"><i class="fa-solid fa-user-slash"></i></span>
+            <small>Pasif hesap</small>
+            <div class="adm-num">@Model.PassiveCount</div>
+        </a>
+    </div>
+
+    <div class="adm-chips" @(Model.Trades.Count > 1 ? "" : "hidden")>
+        <a class="adm-chip @(string.IsNullOrWhiteSpace(Model.Trade) ? "is-on" : "")" href="@FilterUrl(esnaf: "*")">
+            <span class="adm-dot"><i class="fa-solid fa-layer-group"></i></span>Tüm esnaflar <span class="adm-count">@Model.Total</span>
+        </a>
+        @foreach (var trade in Model.Trades)
+        {
+            Model.TradeCounts.TryGetValue(trade.Code, out var count);
+            <a class="adm-chip @(IsTrade(trade.Code) ? "is-on" : "")" style="--tr:@trade.Accent;--trs:@trade.Soft" href="@FilterUrl(esnaf: trade.Code)">
+                <span class="adm-dot"><i class="fa-solid @trade.Icon"></i></span>@trade.Name <span class="adm-count">@count</span>
+            </a>
+        }
+        @if (Model.NoTradeCount > 0)
+        {
+            <a class="adm-chip @(IsTrade("yok") ? "is-on" : "")" href="@FilterUrl(esnaf: "yok")">
+                <span class="adm-dot"><i class="fa-solid fa-question"></i></span>Esnafı seçilmemiş <span class="adm-count">@Model.NoTradeCount</span>
+            </a>
+        }
+    </div>
+
+    <form class="adm-card adm-filter" method="get" action="/Users/Index">
+        <input class="form-control" type="search" name="q" value="@Model.Query" placeholder="İşletme, kullanıcı adı, e-posta veya telefon ara" />
+        <select class="form-select" name="esnaf" @(Model.Trades.Count > 1 ? "" : "hidden")>
+            <option value="">Tüm esnaflar</option>
+            @foreach (var trade in Model.Trades)
+            {
+                <option value="@trade.Code" selected="@IsTrade(trade.Code)">@trade.Name</option>
+            }
+            <option value="yok" selected="@IsTrade("yok")">Esnafı seçilmemiş</option>
+        </select>
+        <select class="form-select" name="dogrulama">
+            <option value="">Tüm e-posta durumları</option>
+            <option value="evet" selected="@(Model.Verified == "evet")">Doğrulanmış</option>
+            <option value="hayir" selected="@(Model.Verified == "hayir")">Doğrulanmamış</option>
+        </select>
+        <select class="form-select" name="durum">
+            <option value="">Aktif ve pasif</option>
+            <option value="aktif" selected="@(Model.State == "aktif")">Yalnızca aktif</option>
+            <option value="pasif" selected="@(Model.State == "pasif")">Yalnızca pasif</option>
+        </select>
+        <div class="d-flex gap-2">
+            <button class="adm-btn adm-btn-accent btn-accent" type="submit"><i class="fa-solid fa-magnifying-glass"></i>Filtrele</button>
+            @if (Model.HasFilter)
+            {
+                <a class="adm-btn adm-btn-ghost" href="/Users/Index" title="Filtreleri temizle"><i class="fa-solid fa-xmark"></i></a>
+            }
+        </div>
+    </form>
+
+    <div class="adm-card app-card mb-4">
+        <div class="table-responsive">
+            <table class="adm-table app-table">
+                <thead>
+                    <tr>
+                        @if (Model.Trades.Count > 1)
+                        {
+                            <th>Esnaf</th>
+                        }
+                        <th>Hesap</th>
+                        <th>E-posta</th>
+                        <th>Durum</th>
+                        <th>Kayıt</th>
+                        @if (ksp1.Services.Billing.BillingSwitch.Enabled)
+                        {
+                            <th>Son abonelik</th>
+                        }
+                        <th class="text-end"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Users.Count == 0)
                     {
-                        var badgeClass = item.Role == "Admin" ? "bg-danger-subtle text-danger" : "bg-info-subtle text-info";
-                        var sourceClass = item.Source == "Admins" ? "bg-dark text-white" : "bg-light text-dark border";
                         <tr>
-                            <td class="fw-semibold">@item.Username<div class="small text-muted">@item.FullName | @(string.IsNullOrWhiteSpace(item.Phone) ? "Telefon yok" : item.Phone)</div></td>
-                            <td><span class="badge @badgeClass">@item.Role</span></td>
-                            <td><span class="badge @sourceClass">@item.Source</span></td>
+                            <td colspan="@(5 + (ksp1.Services.Billing.BillingSwitch.Enabled ? 1 : 0) + (Model.Trades.Count > 1 ? 1 : 0))">
+                                <div class="adm-empty">
+                                    <div><i class="fa-solid fa-store-slash"></i></div>
+                                    <strong class="d-block text-dark">@(Model.HasFilter ? "Bu filtreye uyan hesap yok" : "Henüz kullanıcı yok")</strong>
+                                    <span>@(Model.HasFilter ? "Filtreleri değiştir ya da temizle." : "Kayıt ekranından gelen hesaplar burada listelenir.")</span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var u in Model.Users)
+                    {
+                        var expired = !u.EmailConfirmed && u.VerificationExpiresUtc.HasValue && u.VerificationExpiresUtc.Value < DateTime.UtcNow;
+                        var isSelf = string.Equals(u.Username, Model.CurrentUsername, StringComparison.OrdinalIgnoreCase);
+                        var who = string.IsNullOrWhiteSpace(u.BusinessName) ? u.FullName : u.BusinessName;
+                        var whoInitial = string.IsNullOrWhiteSpace(who) ? "?" : who.Trim().Substring(0, 1).ToUpperInvariant();
+                        <tr class="@(u.IsActive ? "" : "is-passive")">
+                            @if (Model.Trades.Count > 1)
+                            {
                             <td>
-                                @if (string.Equals(item.Username, currentUsername, System.StringComparison.OrdinalIgnoreCase))
+                                @if (u.Trade != null)
                                 {
-                                    <span class="badge bg-success-subtle text-success">Aktif Oturum</span>
+                                    <span class="adm-trade app-badge" style="--tr:@u.Trade.Accent;--trs:@u.Trade.Soft">
+                                        <span class="adm-dot"><i class="fa-solid @u.Trade.Icon"></i></span>@u.Trade.Name
+                                    </span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-secondary-subtle text-secondary">Hazır</span>
+                                    <span class="adm-badge muted">Seçilmemiş</span>
                                 }
                             </td>
-                            <td class="text-end">
-                                @if (item.CanEdit)
+                            }
+                            <td>
+                                <div class="adm-who">
+                                    <span class="adm-av">@whoInitial</span>
+                                    <div class="min-w-0">
+                                        <div class="fw-semibold text-truncate">@who</div>
+                                        <div class="adm-sub text-truncate">@@@u.Username · @u.FullName@(string.IsNullOrWhiteSpace(u.Phone) ? "" : " · " + u.Phone)</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="mb-1">@u.Email</div>
+                                @if (u.EmailConfirmed)
                                 {
-                                    <button class="btn btn-sm btn-outline-primary me-2"
-                                            type="button"
-                                            onclick="editUser(@item.Id, '@item.Username', '@item.Role', '@item.FullName', '@item.Email', '@item.Phone')">
-                                        <i class="fas fa-pen"></i>
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-danger"
-                                            type="button"
-                                            onclick="deleteUser(@item.Id, '@item.Username')">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
+                                    <span class="adm-badge ok"><i class="fa-solid fa-check"></i>Doğrulandı</span>
+                                }
+                                else if (expired)
+                                {
+                                    <span class="adm-badge bad"><i class="fa-regular fa-clock"></i>Bağlantı süresi doldu</span>
                                 }
                                 else
                                 {
-                                    <span class="small text-muted">Admin hesabi</span>
+                                    <span class="adm-badge warn"><i class="fa-regular fa-envelope"></i>Doğrulama bekliyor</span>
+                                }
+                            </td>
+                            <td>
+                                @if (u.IsActive)
+                                {
+                                    <span class="adm-badge ok">Aktif</span>
+                                }
+                                else
+                                {
+                                    <span class="adm-badge muted">Pasif</span>
+                                }
+                            </td>
+                            <td class="text-nowrap">
+                                <div>@u.CreatedAt.ToString("dd.MM.yyyy")</div>
+                                <div class="adm-sub">@(u.LastLogin.HasValue ? "Son giriş " + u.LastLogin.Value.ToString("dd.MM.yyyy HH:mm") : "Hiç giriş yok")</div>
+                            </td>
+                            @if (ksp1.Services.Billing.BillingSwitch.Enabled)
+                            {
+                            <td>
+                                @if (string.IsNullOrWhiteSpace(u.LatestStatus))
+                                {
+                                    <a class="adm-sub text-decoration-none" href="/yonetim/abonelikler?kullanici=@u.Id#tanimla"><i class="fa-solid fa-plus me-1"></i>Paket tanımla</a>
+                                }
+                                else
+                                {
+                                    <a class="text-decoration-none text-reset" href="/yonetim/abonelikler?q=@Uri.EscapeDataString(u.Username)">
+                                        <div class="fw-semibold">@u.LatestPlanName</div>
+                                        <span class="adm-badge @SubscriptionStatuses.Tone(u.LatestStatus)">@SubscriptionStatuses.Label(u.LatestStatus)</span>
+                                        <span class="adm-sub ms-1">@u.LatestAt?.ToString("dd.MM.yyyy")</span>
+                                    </a>
+                                }
+                            </td>
+                            }
+                            <td class="text-end adm-actions">
+                                <div class="dropdown">
+                                    <button class="adm-icon-btn" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="İşlemler">
+                                        <i class="fa-solid fa-ellipsis"></i>
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-end">
+                                        <button class="dropdown-item" type="button"
+                                                data-id="@u.Id" data-username="@u.Username" data-fullname="@u.FullName" data-email="@u.Email"
+                                                data-phone="@u.Phone" data-business="@u.BusinessName" data-trade="@u.Trade?.Code"
+                                                onclick="admEditUser(this)">
+                                            <i class="fa-solid fa-pen"></i>Bilgileri düzenle
+                                        </button>
+                                        @if (Model.Trades.Count > 1)
+                                        {
+                                            <button class="dropdown-item" type="button" data-id="@u.Id" data-name="@(string.IsNullOrWhiteSpace(u.BusinessName) ? u.Username : u.BusinessName)" data-trade="@u.Trade?.Code" onclick="admOpenTrade(this)">
+                                                <i class="fa-solid fa-shop"></i>Esnafı değiştir
+                                            </button>
+                                        }
+                                        @if (!u.EmailConfirmed)
+                                        {
+                                            <form method="post" asp-controller="Users" asp-action="ConfirmEmail" onsubmit="return confirm('Bu e-posta adresi doğrulanmış sayılsın mı?')">
+                                                <input type="hidden" name="id" value="@u.Id" />
+                                                <input type="hidden" name="back" value="@back" />
+                                                <button class="dropdown-item" type="submit"><i class="fa-solid fa-envelope-circle-check"></i>E-postayı elle onayla</button>
+                                            </form>
+                                            <form method="post" asp-controller="Users" asp-action="ResendVerification">
+                                                <input type="hidden" name="id" value="@u.Id" />
+                                                <input type="hidden" name="back" value="@back" />
+                                                <button class="dropdown-item" type="submit"><i class="fa-solid fa-paper-plane"></i>Doğrulama e-postası gönder</button>
+                                            </form>
+                                        }
+                                        @if (u.Trade != null)
+                                        {
+                                            <form method="post" asp-controller="Users" asp-action="ResetAnswers" onsubmit="return confirm('@u.Trade.Name cevapları örnek değerlere dönsün mü? Hesaplamalar örnek sayılarla yapılır.')">
+                                                <input type="hidden" name="id" value="@u.Id" />
+                                                <input type="hidden" name="back" value="@back" />
+                                                <button class="dropdown-item" type="submit"><i class="fa-solid fa-rotate-left"></i>Esnaf cevaplarını örneğe döndür</button>
+                                            </form>
+                                        }
+                                        @if (ksp1.Services.Billing.BillingSwitch.Enabled)
+                                        {
+                                            <a class="dropdown-item" href="/yonetim/abonelikler?kullanici=@u.Id#tanimla"><i class="fa-solid fa-receipt"></i>Paket tanımla</a>
+                                        }
+                                        <div class="dropdown-divider"></div>
+                                        <form method="post" asp-controller="Users" asp-action="ToggleActive" onsubmit="return confirm('@(u.IsActive ? "Hesap pasif yapılsın mı?" : "Hesap aktif yapılsın mı?")')">
+                                            <input type="hidden" name="id" value="@u.Id" />
+                                            <input type="hidden" name="back" value="@back" />
+                                            <button class="dropdown-item" type="submit">
+                                                @if (u.IsActive)
+                                                {
+                                                    <i class="fa-solid fa-user-slash"></i><span>Pasif yap</span>
+                                                }
+                                                else
+                                                {
+                                                    <i class="fa-solid fa-user-check"></i><span>Aktif yap</span>
+                                                }
+                                            </button>
+                                        </form>
+                                        @if (!isSelf)
+                                        {
+                                            <button class="dropdown-item text-danger" type="button" data-id="@u.Id" data-username="@u.Username" onclick="admDeleteUser(this)">
+                                                <i class="fa-solid fa-trash"></i>Sil
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="adm-foot">
+            @Model.Users.Count hesap gösteriliyor.
+            @(Model.SmtpConfigured ? "E-posta sunucusu bağlı." : "E-posta sunucusu bağlı değil; doğrulama bağlantıları sıraya alınır ve burada paylaşılabilir bağlantı olarak gösterilir.")
+            Pasif yapılan üye web ve mobil uygulamadan giriş yapamaz.
+        </div>
+    </div>
+
+    <div class="adm-card app-card">
+        <div class="d-flex justify-content-between align-items-center px-3 pt-3 pb-2">
+            <h2 class="h6 fw-bold mb-0">Yönetici hesapları</h2>
+            <span class="adm-sub">Admins tablosu, buradan değiştirilmez</span>
+        </div>
+        <div class="table-responsive">
+            <table class="adm-table app-table">
+                <thead>
+                    <tr><th>Kullanıcı adı</th><th>Rol</th><th>Oturum</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Admins)
+                    {
+                        <tr>
+                            <td class="fw-semibold"><i class="fa-solid fa-user-shield me-2 text-secondary"></i>@a.Username</td>
+                            <td><span class="adm-badge bad">@a.Role</span></td>
+                            <td>
+                                @if (string.Equals(a.Username, Model.CurrentUsername, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <span class="adm-badge ok">Şu an sen</span>
+                                }
+                                else
+                                {
+                                    <span class="adm-sub">-</span>
                                 }
                             </td>
                         </tr>
                     }
-                }
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+        </div>
     </div>
-</div>
 
-<div class="modal fade" id="userModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-primary text-white border-0">
-                <h5 class="modal-title fw-bold" id="userModalTitle">Yeni Kullanıcı</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+    <div class="modal fade" id="admUserModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="admUserTitle">Yeni kullanıcı</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="admUserForm" onsubmit="return false">
+                        <input type="hidden" name="id" id="admUserId" value="0" />
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">İşletme adı</label>
+                                <input class="form-control" name="businessName" id="admBusiness" maxlength="120" />
+                            </div>
+                            <div class="col-md-6" @(Model.Trades.Count > 1 ? "" : "hidden")>
+                                <label class="form-label">Esnaf</label>
+                                <select class="form-select" name="tradeCode" id="admTrade">
+                                    <option value="">Değiştirme / seçme</option>
+                                    @foreach (var trade in Model.Trades)
+                                    {
+                                        <option value="@trade.Code">@trade.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Kullanıcı adı</label>
+                                <input class="form-control" name="kullaniciAdi" id="admUsername" required maxlength="50" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Ad soyad</label>
+                                <input class="form-control" name="fullName" id="admFullName" required maxlength="100" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">E-posta</label>
+                                <input class="form-control" name="email" id="admEmail" type="email" required maxlength="100" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Telefon</label>
+                                <input class="form-control" name="phone" id="admPhone" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Şifre</label>
+                                <input class="form-control" name="sifre" id="admPassword" type="password" autocomplete="new-password" />
+                                <small class="text-muted" id="admPasswordHint">En az 8 karakter.</small>
+                            </div>
+                        </div>
+                        <div class="adm-alert bad mt-3 mb-0 d-none" id="admUserError"></div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="adm-btn adm-btn-ghost" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="button" class="adm-btn adm-btn-accent btn-accent" id="admUserSave" onclick="admSaveUser()">Kaydet</button>
+                </div>
             </div>
-            <div class="modal-body bg-light">
-                <form id="userForm">
-                    <input type="hidden" id="userId" name="id" value="0" />
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Kullanıcı Adı</label>
-                        <input class="form-control form-control-lg" id="kullaniciAdi" name="kullaniciAdi" required />
+        </div>
+    </div>
+
+    <div class="modal fade" id="admTradeModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <form class="modal-content" method="post" asp-controller="Users" asp-action="ChangeTrade">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Esnafı değiştir: <span id="admTradeName"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="admTradeUserId" />
+                    <input type="hidden" name="back" value="@back" />
+                    <div class="adm-trade-pick">
+                        @foreach (var trade in Model.Trades)
+                        {
+                            <div style="--tr:@trade.Accent;--trs:@trade.Soft">
+                                <input type="radio" name="tradeCode" value="@trade.Code" id="admPick-@trade.Code" required />
+                                <label for="admPick-@trade.Code">
+                                    <span class="adm-dot"><i class="fa-solid @trade.Icon"></i></span>
+                                    <span>@trade.Name<span class="d-block adm-sub fw-normal">@string.Join(", ", trade.Groups)</span></span>
+                                </label>
+                            </div>
+                        }
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Ad Soyad</label>
-                        <input class="form-control form-control-lg" id="fullName" name="fullName" required />
+                    <div class="adm-alert info mt-3 mb-0">
+                        <i class="fa-solid fa-circle-info mt-1"></i>
+                        <div>Yeni esnafın cari grupları eklenir. Mevcut cariler, gruplar ve işlemler silinmez. Eksik esnaf cevapları örnek değerlerle doldurulur.</div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">E-posta</label>
-                        <input class="form-control form-control-lg" id="email" name="email" type="email" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Telefon</label>
-                        <input class="form-control form-control-lg" id="phone" name="phone" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Rol</label>
-                        <input class="form-control form-control-lg" id="rol" name="rol" value="User" readonly />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Şifre</label>
-                        <input class="form-control form-control-lg" id="sifre" name="sifre" type="password" />
-                        <small class="text-muted">Düzenlemede boş bırakırsanız mevcut şifre korunur.</small>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer border-0">
-                <button type="button" class="btn btn-primary w-100 fw-bold" onclick="saveUser()">Kaydet</button>
-            </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="adm-btn adm-btn-ghost" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="adm-btn adm-btn-accent btn-accent">Esnafı değiştir</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
-        function openUserModal() {
-            document.getElementById('userForm').reset();
-            document.getElementById('userId').value = 0;
-            document.getElementById('userModalTitle').innerText = 'Yeni Kullanıcı';
-            new bootstrap.Modal(document.getElementById('userModal')).show();
-        }
+        (function () {
+            const token = () => document.querySelector('#admToken input[name="__RequestVerificationToken"]')?.value || '';
 
-        function editUser(id, kullaniciAdi, rol, fullName, email, phone) {
-            document.getElementById('userId').value = id;
-            document.getElementById('kullaniciAdi').value = kullaniciAdi;
-            document.getElementById('rol').value = rol;
-            document.getElementById('fullName').value = fullName || kullaniciAdi;
-            document.getElementById('email').value = email || '';
-            document.getElementById('phone').value = phone || '';
-            document.getElementById('sifre').value = '';
-            document.getElementById('userModalTitle').innerText = 'Kullanıcı Düzenle';
-            new bootstrap.Modal(document.getElementById('userModal')).show();
-        }
-
-        function saveUser() {
-            const form = $('#userForm');
-            if (!form[0].checkValidity()) {
-                form[0].reportValidity();
-                return;
+            function modal(id) {
+                return bootstrap.Modal.getOrCreateInstance(document.getElementById(id));
             }
 
-            $.post('/Users/Save', form.serialize(), function (res) {
-                if (res.success) {
-                    Swal.fire({ icon: 'success', title: 'Kaydedildi', timer: 900, showConfirmButton: false })
-                        .then(() => location.reload());
-                } else {
-                    Swal.fire('Hata', res.message, 'error');
-                }
-            });
-        }
+            function showError(message) {
+                const box = document.getElementById('admUserError');
+                box.textContent = message || '';
+                box.classList.toggle('d-none', !message);
+            }
 
-        function deleteUser(id, kullaniciAdi) {
-            Swal.fire({
-                title: kullaniciAdi + ' silinsin mi?',
-                text: 'Bu kullanıcı artık giriş yapamaz.',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: 'Sil',
-                cancelButtonText: 'Vazgeç',
-                confirmButtonColor: '#dc3545'
-            }).then((result) => {
-                if (!result.isConfirmed) return;
-
-                $.post('/Users/Delete', { id: id }, function (res) {
-                    if (res.success) {
-                        Swal.fire({ icon: 'success', title: 'Silindi', timer: 900, showConfirmButton: false })
-                            .then(() => location.reload());
-                    } else {
-                        Swal.fire('Hata', res.message, 'error');
-                    }
+            async function post(url, data) {
+                const body = new URLSearchParams(data);
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                    body: body,
+                    credentials: 'same-origin'
                 });
-            });
-        }
+                if (!res.ok) {
+                    return { success: false, message: 'İstek reddedildi (' + res.status + '). Sayfayı yenileyip tekrar dene.' };
+                }
+                return res.json();
+            }
+
+            window.admOpenUser = function () {
+                const form = document.getElementById('admUserForm');
+                form.reset();
+                document.getElementById('admUserId').value = 0;
+                document.getElementById('admUserTitle').textContent = 'Yeni kullanıcı';
+                document.getElementById('admTrade').options[0].textContent = 'Esnaf seçilmesin';
+                document.getElementById('admPasswordHint').textContent = 'Yeni kullanıcı için zorunlu, en az 8 karakter. Yönetici eklediği için e-posta doğrulanmış sayılır.';
+                showError('');
+                modal('admUserModal').show();
+            };
+
+            window.admEditUser = function (el) {
+                const d = el.dataset;
+                document.getElementById('admUserForm').reset();
+                document.getElementById('admUserId').value = d.id;
+                document.getElementById('admUsername').value = d.username || '';
+                document.getElementById('admFullName').value = d.fullname || d.username || '';
+                document.getElementById('admEmail').value = d.email || '';
+                document.getElementById('admPhone').value = d.phone || '';
+                document.getElementById('admBusiness').value = d.business || '';
+                document.getElementById('admTrade').value = d.trade || '';
+                document.getElementById('admTrade').options[0].textContent = 'Değiştirme';
+                document.getElementById('admPasswordHint').textContent = 'Boş bırakırsan mevcut şifre korunur.';
+                document.getElementById('admUserTitle').textContent = 'Kullanıcıyı düzenle';
+                showError('');
+                modal('admUserModal').show();
+            };
+
+            window.admSaveUser = async function () {
+                const form = document.getElementById('admUserForm');
+                if (!form.checkValidity()) {
+                    form.reportValidity();
+                    return;
+                }
+                const button = document.getElementById('admUserSave');
+                button.disabled = true;
+                try {
+                    const res = await post('/Users/Save', new FormData(form));
+                    if (res.success) {
+                        location.reload();
+                        return;
+                    }
+                    showError(res.message);
+                } catch (e) {
+                    showError('Kaydedilemedi. Bağlantını kontrol et.');
+                } finally {
+                    button.disabled = false;
+                }
+            };
+
+            window.admOpenTrade = function (el) {
+                document.getElementById('admTradeUserId').value = el.dataset.id;
+                document.getElementById('admTradeName').textContent = el.dataset.name || '';
+                document.querySelectorAll('#admTradeModal input[name="tradeCode"]').forEach(function (r) {
+                    r.checked = r.value === el.dataset.trade;
+                });
+                modal('admTradeModal').show();
+            };
+
+            window.admDeleteUser = async function (el) {
+                if (!confirm(el.dataset.username + ' silinsin mi? Verisi olan hesaplar silinmez; onları pasif yap.')) {
+                    return;
+                }
+                try {
+                    const res = await post('/Users/Delete', { id: el.dataset.id });
+                    if (res.success) {
+                        location.reload();
+                    } else {
+                        alert(res.message);
+                    }
+                } catch (e) {
+                    alert('Silinemedi. Bağlantını kontrol et.');
+                }
+            };
+
+            window.admCopy = function (id, button) {
+                const input = document.getElementById(id);
+                input.select();
+                (navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.reject())
+                    .catch(function () { document.execCommand('copy'); })
+                    .finally(function () { button.innerHTML = '<i class="fa-solid fa-check"></i>Kopyalandı'; });
+            };
+        })();
     </script>
 }

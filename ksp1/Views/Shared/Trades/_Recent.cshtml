@@ -1,0 +1,48 @@
+@using ksp1.Ui
+@model PanelVm
+@{
+    var data = Model.Data;
+}
+<section class="app-card h-100">
+    <div class="app-card-head">
+        <div>
+            <h3>@Model.Title</h3>
+            <small>@(Model.Subtitle ?? "Deftere yazılan son 8 kayıt")</small>
+        </div>
+        <a class="card-link" href="/Home/Raporlar">Rapor</a>
+    </div>
+    <div class="app-card-body pt-2">
+        @if (data.Recent.Count == 0)
+        {
+            <div class="app-empty">
+                <i class="fas fa-receipt"></i>
+                <strong>Henüz hareket yok</strong>
+                <span>Bir cariye veresiye ya da tahsilat yazınca burada görünür.</span>
+            </div>
+        }
+        else
+        {
+            <div class="list-rows">
+                @foreach (var islem in data.Recent)
+                {
+                    var incoming = islem.IslemTuru == "Tahsilat";
+                    var outgoing = islem.IslemTuru == "Odeme" || islem.IslemTuru == "Alis";
+                    <a class="list-row" href="/Home/CariDetay/@islem.CariId">
+                        <span class="app-badge @TradeUi.MovementTone(islem.IslemTuru)">@TradeUi.MovementLabel(islem.IslemTuru)</span>
+                        <span class="list-row-main">
+                            <span class="list-row-title">@(islem.Cari?.Ad ?? "-")</span>
+                            <span class="list-row-sub">
+                                @islem.Tarih.ToString("dd.MM.yyyy") · @TradeUi.Describe(islem)
+                                @if (data.ShowAllUsers && data.UserNames.TryGetValue(islem.OwnerAdminId, out var owner))
+                                {
+                                    <text> · @owner</text>
+                                }
+                            </span>
+                        </span>
+                        <span class="list-row-end money-mask @(incoming ? "amount-in" : (outgoing ? "amount-out" : ""))">@TradeUi.Money(islem.Tutar)</span>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</section>

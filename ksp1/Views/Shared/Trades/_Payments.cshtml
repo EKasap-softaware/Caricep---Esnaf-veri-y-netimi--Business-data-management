@@ -1,0 +1,52 @@
+@using ksp1.Ui
+@model PanelVm
+@{
+    var data = Model.Data;
+    var today = DateTime.Today;
+    var items = data.Late.Take(4).Concat(data.Upcoming.Take(6)).ToList();
+    var months = new[] { "Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara" };
+}
+<section class="app-card h-100">
+    <div class="app-card-head">
+        <div class="d-flex align-items-center gap-3">
+            <span class="icon-box @(data.Late.Count > 0 ? "is-red" : "")"><i class="fas @(Model.Icon ?? "fa-calendar-days")"></i></span>
+            <div>
+                <h3>@Model.Title</h3>
+                <small>@(Model.Subtitle ?? $"{data.Late.Count} gecikmiş, {data.Upcoming.Count} ödeme bu hafta")</small>
+            </div>
+        </div>
+        <a class="card-link" href="/Home/OdemeTakvimi">Takvim</a>
+    </div>
+    <div class="app-card-body">
+        @if (items.Count == 0)
+        {
+            <div class="app-empty">
+                <i class="fas fa-circle-check"></i>
+                <strong>Bu hafta ödeme günü yok</strong>
+                <span>Vadeli alış yazınca burada görünür.</span>
+            </div>
+        }
+        else
+        {
+            <div class="due-list">
+                @foreach (var islem in items)
+                {
+                    var due = TradeUi.DueDate(islem);
+                    var isLate = due.Date < today;
+                    var days = (due.Date - today).Days;
+                    <a class="due-item @(isLate ? "is-late" : (days <= 2 ? "is-soon" : ""))" href="/Home/CariDetay/@islem.CariId">
+                        <span class="due-date">
+                            <b>@due.Day</b>
+                            <small>@months[due.Month - 1]</small>
+                        </span>
+                        <span class="list-row-main">
+                            <span class="list-row-title">@(islem.Cari?.Ad ?? "Cari")</span>
+                            <span class="list-row-sub">@(isLate ? $"{-days} gün gecikti" : (days == 0 ? "Bugün" : $"{days} gün kaldı")) · @TradeUi.Describe(islem)</span>
+                        </span>
+                        <span class="list-row-end money-mask @(isLate ? "amount-out" : "")">@TradeUi.Money(islem.Tutar)</span>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</section>

@@ -1,4 +1,5 @@
 using ksp1.Models;
+using ksp1.Models.ApiResponses;
 using ksp1.Hubs;
 using ksp1.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,10 +51,18 @@ builder.Services.AddSession(options =>
     options.Cookie.SecurePolicy = secureCookiePolicy;
 });
 
+// Abonelik şalteri: false = abonelik pasif, herkes ücretsiz ve sınırsız (bkz. Services/Billing/BillingSwitch.cs)
+ksp1.Services.Billing.BillingSwitch.Enabled = builder.Configuration.GetValue<bool>("Billing:Enabled");
+
 var defaultConnection = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(defaultConnection))
 {
     throw new InvalidOperationException("ConnectionStrings:DefaultConnection ayarlanmadan uygulama baslatilamaz.");
+}
+
+using (var schemaLog = LoggerFactory.Create(logging => logging.AddConsole()))
+{
+    SchemaGuard.Apply(defaultConnection, schemaLog.CreateLogger("SchemaGuard"));
 }
 
 builder.Services.AddDbContext<Context>(options =>
@@ -61,6 +71,13 @@ builder.Services.AddDbContext<Context>(options =>
 builder.Services.AddSingleton<IRabbitMqPublisher, RabbitMqPublisher>();
 builder.Services.AddSingleton<IAdminMessageStore, FileAdminMessageStore>();
 builder.Services.AddScoped<IRealtimeEventService, RealtimeEventService>();
+builder.Services.AddSingleton<ksp1.Services.Trades.ITradeCatalog, ksp1.Services.Trades.TradeCatalog>();
+builder.Services.AddScoped<ksp1.Services.Trades.IActiveTradeResolver, ksp1.Services.Trades.ActiveTradeResolver>();
+builder.Services.AddSingleton<ksp1.Services.Email.IEmailSender, ksp1.Services.Email.ConfigurableEmailSender>();
+builder.Services.AddScoped<ksp1.Services.Billing.IPaymentGateway, ksp1.Services.Billing.DeferredBankPaymentGateway>();
+builder.Services.AddSingleton<ksp1.Services.Billing.IPlanCatalog, ksp1.Services.Billing.PlanCatalog>();
+builder.Services.AddScoped<ksp1.Services.Billing.IPlanResolver, ksp1.Services.Billing.PlanResolver>();
+builder.Services.AddScoped<ksp1.Services.Billing.IPlanGuard, ksp1.Services.Billing.PlanGuard>();
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "RequestVerificationToken";
@@ -108,6 +125,8 @@ builder.Services.AddDataProtection()
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        options.Cookie.Name = "Caricep.MobileAuth";
+        options.Cookie.Path = "/";
         options.LoginPath = "/giris";
         options.AccessDeniedPath = "/giris";
         options.ExpireTimeSpan = TimeSpan.FromDays(30);
@@ -119,8 +138,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         {
             if (context.Request.Path.StartsWithSegments("/api"))
             {
-                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                return Task.CompletedTask;
+                return WriteApiErrorAsync(
+                    context.Response,
+                    StatusCodes.Status401Unauthorized,
+                    "Oturum suresi doldu. Lutfen tekrar giris yapin.");
             }
 
             context.Response.Redirect(context.RedirectUri);
@@ -130,8 +151,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         {
             if (context.Request.Path.StartsWithSegments("/api"))
             {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return Task.CompletedTask;
+                return WriteApiErrorAsync(
+                    context.Response,
+                    StatusCodes.Status403Forbidden,
+                    "Bu islem icin yetkiniz yok.");
             }
 
             context.Response.Redirect(context.RedirectUri);
@@ -220,3 +243,22 @@ app.MapControllerRoute(
     pattern: "{controller=Marketing}/{action=Index}/{id?}");
 
 app.Run();
+
+static Task WriteApiErrorAsync(HttpResponse response, int statusCode, string message)
+{
+    response.StatusCode = statusCode;
+    response.ContentType = "application/json; charset=utf-8";
+
+    var body = JsonSerializer.Serialize(new ApiResponse<object?>
+    {
+        Success = false,
+        Message = message,
+        Data = null,
+        StatusCode = statusCode
+    }, new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = null
+    });
+
+    return response.WriteAsync(body);
+}

@@ -9,22 +9,22 @@
     var seciliKategori = ViewBag.SeciliKategori as string ?? "Hepsi";
 }
 
-<div class="gider-hero mb-4">
+<div class="gider-hero d-flex justify-content-between align-items-center gap-3 mb-4 p-4">
     <div>
-        <div class="small text-uppercase text-muted fw-bold mb-2">Masraf Takibi</div>
-        <h3 class="fw-bold mb-1"><i class="fas fa-calculator text-warning me-2"></i>Gider Yönetimi</h3>
-        <small class="text-muted">Giderleri kategoriye ayır, bu ay nereye para gittiğini net gör.</small>
+        <div class="page-eyebrow mb-2">Masraf Takibi</div>
+        <h3 class="mb-1"><i class="fas fa-wallet text-warning me-2"></i>Gider Yönetimi</h3>
+        <small class="text-muted">Kira, fatura, yakıt ve günlük masrafları kategorilere ayırıp net görün.</small>
     </div>
-    <button class="btn btn-warning text-dark fw-bold rounded-pill px-4" type="button" data-bs-toggle="modal" data-bs-target="#mGider">
+    <button class="btn btn-accent fw-bold rounded-pill px-4" type="button" data-bs-toggle="modal" data-bs-target="#mGider" data-yeni-trigger>
         <i class="fas fa-plus me-2"></i>Yeni Gider
     </button>
 </div>
 
 <div class="card border-0 shadow-sm mb-4 filter-card">
-    <div class="card-body">
-        <form method="get" action="/Home/Gider" class="row g-2 align-items-end">
+    <div class="card-body p-4">
+        <form method="get" action="/Home/Gider" class="row g-3 align-items-end">
             <div class="col-md-8">
-                <label class="small fw-bold text-muted mb-1">Kategoriye göre göster</label>
+                <label class="form-label">Kategoriye göre göster</label>
                 <select name="kategori" class="form-select form-select-lg">
                     <option value="Hepsi" selected="@(seciliKategori == "Hepsi")">Tüm giderler</option>
                     @foreach (var kategori in tumKategoriler)
@@ -53,7 +53,7 @@
         <div class="card border-0 shadow-sm h-100 stat-card">
             <div class="card-body">
                 <small>Bugün</small>
-                <strong>₺@(((decimal)ViewBag.Gunluk).ToString("N2"))</strong>
+                <strong class="text-danger">₺@(((decimal)ViewBag.Gunluk).ToString("N2"))</strong>
             </div>
         </div>
     </div>
@@ -61,7 +61,7 @@
         <div class="card border-0 shadow-sm h-100 stat-card">
             <div class="card-body">
                 <small>Bu Ay</small>
-                <strong>₺@(((decimal)ViewBag.Aylik).ToString("N2"))</strong>
+                <strong class="text-danger">₺@(((decimal)ViewBag.Aylik).ToString("N2"))</strong>
             </div>
         </div>
     </div>
@@ -69,7 +69,7 @@
         <div class="card border-0 shadow-sm h-100 stat-card">
             <div class="card-body">
                 <small>Bu Yıl</small>
-                <strong>₺@(((decimal)ViewBag.Yillik).ToString("N2"))</strong>
+                <strong class="text-danger">₺@(((decimal)ViewBag.Yillik).ToString("N2"))</strong>
             </div>
         </div>
     </div>
@@ -86,21 +86,21 @@
 <div class="row g-4 mb-4">
     <div class="col-xl-7">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white border-0 pt-3">
+            <div class="card-header bg-white border-0 pt-4 px-4">
                 <h5 class="fw-bold mb-0">Bu Ay Gider Grafiği</h5>
                 <small class="text-muted">Kategorilere göre dağılım</small>
             </div>
-            <div class="card-body">
+            <div class="card-body p-4">
                 <canvas id="expenseCategoryChart" height="130"></canvas>
             </div>
         </div>
     </div>
     <div class="col-xl-5">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white border-0 pt-3">
+            <div class="card-header bg-white border-0 pt-4 px-4">
                 <h5 class="fw-bold mb-0">Kategori Özeti</h5>
             </div>
-            <div class="card-body">
+            <div class="card-body p-4">
                 @if (!kategoriOzetleri.Any())
                 {
                     <div class="text-muted small">Bu ay gider kaydı yok.</div>
@@ -124,14 +124,14 @@
 </div>
 
 <div class="card shadow-sm border-0">
-    <div class="card-header bg-white border-0 pt-3 d-flex justify-content-between align-items-center">
+    <div class="card-header bg-white border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
         <div>
             <h5 class="fw-bold mb-0">Gider Listesi</h5>
             <small class="text-muted">@(seciliKategori == "Hepsi" ? "Tüm kategoriler" : seciliKategori + " kategorisi") gösteriliyor.</small>
         </div>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 soft-table">
             <thead class="table-light">
                 <tr>
                     <th class="ps-4">Tarih</th>
@@ -144,7 +144,15 @@
             <tbody>
                 @if (Model.Count == 0)
                 {
-                    <tr><td colspan="5" class="text-center text-muted py-5">Henüz gider kaydı yok.</td></tr>
+                    <tr>
+                        <td colspan="5">
+                            <div class="empty-modern">
+                                <i class="fas fa-receipt"></i>
+                                <strong>Henüz gider kaydı yok</strong>
+                                <span>İlk giderinizi ekleyerek aylık masraf takibine başlayın.</span>
+                            </div>
+                        </td>
+                    </tr>
                 }
                 else
                 {
@@ -156,7 +164,7 @@
                             <td>@x.Aciklama</td>
                             <td class="fw-bold text-danger text-end">-@x.Tutar.ToString("N2") ₺</td>
                             <td class="text-end pe-4">
-                                <button class="btn btn-sm btn-light" type="button" onclick="del(@x.Id)">
+                                <button class="btn btn-sm btn-light border" type="button" onclick="del(@x.Id)">
                                     <i class="fas fa-trash text-danger"></i>
                                 </button>
                             </td>
@@ -179,7 +187,7 @@
                 <form action="/Home/AddGider" method="post">
                     @Html.AntiForgeryToken()
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Kategori</label>
+                        <label class="form-label">Kategori</label>
                         <input list="giderKategorileri" name="Tur" class="form-control form-control-lg" placeholder="Fatura, kira, personel..." required>
                         <datalist id="giderKategorileri">
                             <option value="Fatura"></option>
@@ -198,11 +206,11 @@
                         <div class="form-text">İstersen hazır kategori seç, istersen kendi kategorini yaz.</div>
                     </div>
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Açıklama</label>
+                        <label class="form-label">Açıklama</label>
                         <input name="Aciklama" class="form-control form-control-lg" required>
                     </div>
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Tutar</label>
+                        <label class="form-label">Tutar</label>
                         <input name="Tutar" type="number" step="0.01" min="0.01" class="form-control form-control-lg fw-bold" required>
                     </div>
                     <button class="btn btn-warning text-dark w-100 fw-bold mt-2">Kaydet</button>
@@ -237,7 +245,7 @@
         }
 
         function del(id) {
-            if (confirm('Silinsin mi?')) {
+            if (confirm('Gider silinsin mi?')) {
                 $.post('/Home/DeleteGider', { id: id }, function (res) {
                     if (res.success) location.reload();
                 });
@@ -247,51 +255,12 @@
 }
 
 <style>
-    .gider-hero {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 18px;
-        padding: 22px;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        background: #fff;
-        box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
-    }
-
-    .stat-card {
-        border-radius: 8px;
-    }
-
-    .filter-card {
-        border-radius: 8px;
-    }
-
-    .stat-card .card-body {
-        display: grid;
-        align-content: center;
-        min-height: 112px;
-    }
-
-    .stat-card small {
-        color: #64748b;
-        font-weight: 900;
-        text-transform: uppercase;
-    }
-
-    .stat-card strong {
-        margin-top: 6px;
-        color: #111827;
-        font-size: 1.7rem;
-        font-weight: 950;
-    }
-
     .category-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 14px;
-        padding: 12px 0;
+        padding: 13px 0;
         border-bottom: 1px solid #edf2f7;
     }
 
@@ -305,10 +274,7 @@
         font-size: .85rem;
     }
 
-    @@media (max-width: 768px) {
-        .gider-hero {
-            align-items: flex-start;
-            flex-direction: column;
-        }
+    .category-row b {
+        color: #dc2626;
     }
 </style>

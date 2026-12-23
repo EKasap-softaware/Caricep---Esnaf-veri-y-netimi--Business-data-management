@@ -1,0 +1,45 @@
+@using ksp1.Ui
+@model AccountListVm
+<section class="app-card column-card h-100">
+    <div class="app-card-head">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            <span class="icon-box @(Model.Supplier ? "is-red" : "")"><i class="fas @Model.Icon"></i></span>
+            <div>
+                <h3>@Model.Title</h3>
+                @if (!string.IsNullOrWhiteSpace(Model.Subtitle))
+                {
+                    <small>@Model.Subtitle</small>
+                }
+            </div>
+        </div>
+        <a class="card-link" href="@TradeUi.ListUrl(Model.Tip)">Tümü</a>
+    </div>
+    <div class="app-card-body">
+        @if (Model.Items.Count == 0)
+        {
+            <div class="app-empty">
+                <i class="fas @Model.Icon"></i>
+                <strong>@Model.Empty</strong>
+                <a class="btn btn-soft btn-sm mt-2" href="@TradeUi.ListUrl(Model.Tip, true)"><i class="fas fa-plus"></i> Kayıt ekle</a>
+            </div>
+        }
+        else
+        {
+            <div class="list-rows">
+                @foreach (var cari in Model.Items)
+                {
+                    var amount = Model.Supplier ? cari.Alacak - cari.Borc : cari.Borc - cari.Alacak;
+                    var initial = string.IsNullOrWhiteSpace(cari.Ad) ? "?" : cari.Ad.Trim().Substring(0, 1).ToUpperInvariant();
+                    <a class="list-row" href="/Home/CariDetay/@cari.Id">
+                        <span class="avatar">@initial</span>
+                        <span class="list-row-main">
+                            <span class="list-row-title">@cari.Ad</span>
+                            <span class="list-row-sub">@(string.IsNullOrWhiteSpace(cari.Telefon) ? "Telefon yok" : cari.Telefon)</span>
+                        </span>
+                        <span class="list-row-end money-mask @(Model.Supplier ? "amount-out" : "")">@TradeUi.Money(amount)</span>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</section>

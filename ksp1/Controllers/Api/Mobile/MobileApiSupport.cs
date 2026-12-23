@@ -36,7 +36,19 @@ namespace ksp1.Models
             {
                 UserId = admin.Id,
                 Username = admin.KullaniciAdi,
-                Role = string.IsNullOrWhiteSpace(admin.Rol) ? "User" : admin.Rol
+                Role = string.IsNullOrWhiteSpace(admin.Rol) ? "Admin" : admin.Rol,
+                AccountTable = "Admins"
+            };
+        }
+
+        public static MobileSessionResponse MapSession(User user)
+        {
+            return new MobileSessionResponse
+            {
+                UserId = user.Id,
+                Username = user.Username,
+                Role = string.IsNullOrWhiteSpace(user.Role) ? "User" : user.Role,
+                AccountTable = "Users"
             };
         }
 

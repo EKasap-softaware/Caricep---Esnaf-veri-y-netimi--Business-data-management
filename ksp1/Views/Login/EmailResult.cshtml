@@ -1,0 +1,22 @@
+@{
+    Layout = "_PublicLayout";
+    ViewData["Chrome"] = "bare";
+    ViewData["TradeFromCookie"] = true;
+    ViewData["Title"] = "Doğrulama - Caricep";
+}
+
+<div class="center-page">
+    <main class="center-card">
+        <a class="brand" href="/"><img src="/images/caricep-icon.svg" alt="" width="34" height="34" /> <span>Caricep</span></a>
+        <div class="big-ic"><i class="fa-solid fa-link-slash"></i></div>
+        <h1>Doğrulama tamamlanmadı</h1>
+        <p class="sub">Yeni bir bağlantı isteyebilirsin. Kayıtta kullandığın e-postayı yaz.</p>
+        <div class="alert alert-err"><i class="fa-solid fa-circle-exclamation"></i><span>@ViewBag.Hata</span></div>
+        <form action="/eposta-yeniden" method="post" class="inline-form">
+            @Html.AntiForgeryToken()
+            <input class="input" type="email" name="email" placeholder="E-posta adresin" autocomplete="email" required />
+            <button class="btn btn-primary btn-lg" type="submit">Yeniden gönder</button>
+        </form>
+        <p class="auth-note"><a href="/giris"><i class="fa-solid fa-arrow-left"></i> Giriş ekranına dön</a></p>
+    </main>
+</div>

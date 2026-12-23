@@ -1,0 +1,30 @@
+@using ksp1.Ui
+@model TradeDashboardModel
+@{
+    var nav = Model.Nav;
+    var tiles = new[]
+    {
+        new { Name = nav.GroupLabels[0], Icon = nav.GroupIcons[0], Value = Model.PeopleOpen, Open = Model.PeopleOpenCount, Total = Model.People.Count, Tip = Model.Tip(0), Caption = "Toplanacak", Tone = "" },
+        new { Name = nav.GroupLabels[1], Icon = nav.GroupIcons[1], Value = Model.FirmOpen, Open = Model.FirmOpenCount, Total = Model.Firms.Count, Tip = Model.Tip(1), Caption = "Toplanacak", Tone = "is-blue" },
+        new { Name = nav.GroupLabels[2], Icon = nav.GroupIcons[2], Value = Model.SupplierOpen, Open = Model.SupplierOpenCount, Total = Model.Suppliers.Count, Tip = Model.Tip(2), Caption = "Ödenecek", Tone = "is-red" }
+    };
+}
+<div class="group-tiles">
+    @foreach (var tile in tiles)
+    {
+        <a class="group-tile" href="@TradeUi.ListUrl(tile.Tip)">
+            <div class="group-tile-top">
+                <span class="icon-box @tile.Tone"><i class="fas @tile.Icon"></i></span>
+                <span class="name">@tile.Name</span>
+            </div>
+            <div>
+                <div class="text-muted small">@tile.Caption</div>
+                <div class="value money-mask">@TradeUi.Money(tile.Value)</div>
+            </div>
+            <div class="meta">
+                <span>@tile.Open açık / @tile.Total kayıt</span>
+                <span>Aç <i class="fas fa-arrow-right ms-1"></i></span>
+            </div>
+        </a>
+    }
+</div>

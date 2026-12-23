@@ -1,0 +1,78 @@
+@using ksp1.Ui
+@model TradeDashboardModel
+@{
+    var karkas = Model.Answer("karkasKgFiyat", 134);
+    var randiman = Model.Raw("randiman") > 0
+        ? Model.Raw("randiman")
+        : (Model.Raw("fireOrani") > 0 ? 100 - Model.Raw("fireOrani") : Model.Answer("randiman", 72));
+    var tezgah = Model.Raw("tezgahKgFiyat") > 0
+        ? Model.Raw("tezgahKgFiyat")
+        : (Model.Raw("kgFiyati") > 0 ? Model.Raw("kgFiyati") : Model.Answer("tezgahKgFiyat", 420));
+    var alinanKg = karkas > 0 && Model.MonthAlis > 0 ? Math.Round(Model.MonthAlis / karkas) : 250;
+}
+<section class="calc" id="hesap">
+    <div class="calc-in">
+        <div>
+            <div class="eyebrow"><i class="fas fa-scale-balanced"></i> Randıman hesabı</div>
+            <h3>Karkas kilosu tezgahta kaça mal oluyor?</h3>
+        </div>
+        <p>Kemik, yağ ve fire düşünce elde kalan et, gerçek maliyeti belirler.</p>
+        <div class="calc-fields-2">
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("karkasKgFiyat", "Karkas alış", "TL/kg", karkas)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("randiman", "Randıman", "%", randiman)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("tezgahKgFiyat", "Tezgah satış", "TL/kg", tezgah)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("alinanKg", "Alınan karkas", "kg", alinanKg)' />
+        </div>
+        <div class="formula"><i class="fas fa-square-root-variable"></i><span>Gerçek kg maliyeti = karkas fiyatı ÷ randıman</span></div>
+    </div>
+    <div class="calc-out">
+        <div class="calc-main">
+            <span>Gerçek kg maliyeti</span>
+            <strong data-o="real">-</strong>
+            <small data-o="realNote"></small>
+        </div>
+        <div class="calc-bar">
+            <div class="calc-bar-track">
+                <div class="calc-bar-fill" data-o="meatWidth" data-css="width"></div>
+                <div class="calc-bar-rest"></div>
+            </div>
+            <div class="calc-bar-legend">
+                <span><i></i>Satılabilir et <b data-o="meat"></b></span>
+                <span><i class="is-rest"></i>Kemik ve fire <b data-o="waste"></b></span>
+            </div>
+        </div>
+        <div class="calc-grid">
+            <div class="calc-cell" data-o="profitState" data-state><span>Kg başı kâr</span><strong data-o="kgProfit">-</strong></div>
+            <div class="calc-cell"><span>Karkas tutarı</span><strong data-o="cost">-</strong></div>
+            <div class="calc-cell"><span>Tezgah hasılatı</span><strong data-o="revenue">-</strong></div>
+            <div class="calc-cell" data-o="grossState" data-state><span>Bu karkastan kâr</span><strong data-o="gross">-</strong></div>
+        </div>
+    </div>
+</section>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const C = window.CaricepCalc;
+        C.bind('hesap', v => {
+            const r = C.clamp(v.randiman, 0, 100) / 100;
+            const real = C.div(v.karkasKgFiyat, r);
+            const kgProfit = v.tezgahKgFiyat - real;
+            const meat = v.alinanKg * r;
+            const waste = v.alinanKg - meat;
+            const cost = v.alinanKg * v.karkasKgFiyat;
+            const revenue = meat * v.tezgahKgFiyat;
+            return {
+                real: C.money(real),
+                realNote: C.money(v.karkasKgFiyat) + ' karkas, randıman ' + C.pct(r * 100),
+                meatWidth: (r * 100).toFixed(1) + '%',
+                meat: C.number(meat, 'kg'),
+                waste: C.number(waste, 'kg'),
+                kgProfit: C.money(kgProfit),
+                profitState: kgProfit < 0 ? 'bad' : 'good',
+                cost: C.money(cost),
+                revenue: C.money(revenue),
+                gross: C.money(revenue - cost),
+                grossState: revenue - cost < 0 ? 'bad' : 'good'
+            };
+        });
+    });
+</script>

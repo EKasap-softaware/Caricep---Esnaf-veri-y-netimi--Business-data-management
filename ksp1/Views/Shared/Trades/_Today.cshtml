@@ -1,0 +1,95 @@
+@using System.Globalization
+@using ksp1.Ui
+@model TradeDashboardModel
+@{
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    var nav = Model.Nav;
+    var day = TradeUi.Day(Model.Profile?.Code);
+    var today = DateTime.Today;
+    var hour = DateTime.Now.Hour;
+    var greet = hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
+    var weekDue = Model.Upcoming.Sum(x => x.Tutar);
+    var lateTotal = Model.Late.Sum(x => x.Tutar);
+    var debtorCount = Model.PeopleOpenCount + Model.FirmOpenCount;
+
+    var todos = new List<(string Tone, string Icon, string Text, string Href, string Action)>();
+    if (Model.TotalCari == 0)
+    {
+        todos.Add(("is-accent", "fa-user-plus", $"{nav.GroupLabels[0]} için ilk müşterini ekle. Adı ve telefonu yeterli.", TradeUi.ListUrl(Model.Tip(0), true), "Ekle"));
+        todos.Add(("is-accent", day.BuyIcon, $"{day.SupplierName} hesabını aç. Mal aldıkça borcun buraya yazılır.", TradeUi.ListUrl(Model.Tip(2), true), "Ekle"));
+    }
+
+    foreach (var islem in Model.Late.Take(2))
+    {
+        var gun = (today - TradeUi.DueDate(islem).Date).Days;
+        todos.Add(("is-red", "fa-triangle-exclamation", $"{islem.Cari?.Ad ?? "Bir tedarikçi"} için yapman gereken {TradeUi.Money(islem.Tutar)} ödeme {gun} gün gecikti.", $"/Home/CariDetay/{islem.CariId}", "Hesaba git"));
+    }
+
+    foreach (var islem in Model.Upcoming.Where(x => (TradeUi.DueDate(x).Date - today).Days <= 2).Take(2))
+    {
+        var gun = (TradeUi.DueDate(islem).Date - today).Days;
+        var ne = gun <= 0 ? "bugün" : gun == 1 ? "yarın" : $"{gun} gün sonra";
+        todos.Add(("is-amber", "fa-calendar-day", $"{islem.Cari?.Ad ?? "Bir hesaba"} {ne} {TradeUi.Money(islem.Tutar)} ödeyeceksin.", $"/Home/CariDetay/{islem.CariId}", "Hesaba git"));
+    }
+
+    var enCokBorclu = Model.TopDebtors(Model.People.Concat(Model.Firms), 1).FirstOrDefault();
+    if (enCokBorclu != null)
+    {
+        var hasWhatsApp = ksp1.Services.ReminderService.WhatsAppPhone(enCokBorclu.Telefon) != null;
+        todos.Add(("is-blue", hasWhatsApp ? "fa-comment-dots" : "fa-phone", $"{enCokBorclu.Ad} sana {TradeUi.Money(enCokBorclu.Borc - enCokBorclu.Alacak)} borçlu. Hatırlatmak isteyebilirsin.",
+            hasWhatsApp ? $"/isletme/hatirlat/{enCokBorclu.Id}" : $"/Home/CariDetay/{enCokBorclu.Id}", hasWhatsApp ? "WhatsApp'tan hatırlat" : "Hesaba git"));
+    }
+
+    if (todos.Count == 0)
+    {
+        todos.Add(("is-green", "fa-circle-check", "Bugün acil bir iş yok. Veresiye yazdıkça hatırlatmalar burada çıkar.", TradeUi.ListUrl(Model.Tip(0)), "Deftere git"));
+    }
+}
+<section class="today">
+    <div class="today-head">
+        <div class="today-hello">
+            <span class="today-date"><i class="fas @(Model.Profile?.Icon ?? "fa-store")"></i> @today.ToString("d MMMM dddd", tr)</span>
+            <h1>@greet@(string.IsNullOrWhiteSpace(Model.ShopName) ? "" : ", " + Model.ShopName)</h1>
+            <p>@(Model.Profile?.Morning ?? "Kim sana borçlu, sen kime borçlusun, bugün ne yapmalısın. Hepsi burada.")</p>
+        </div>
+        <div class="today-actions">
+            <a class="btn btn-accent btn-lg" href="@TradeUi.ListUrl(Model.Tip(0))"><i class="fas fa-pen"></i> @day.WriteLabel</a>
+            <a class="btn btn-line btn-lg" href="@TradeUi.ListUrl(Model.Tip(2))"><i class="fas @day.BuyIcon"></i> @day.BuyLabel</a>
+        </div>
+    </div>
+
+    <div class="today-sum">
+        <a class="sum-card is-in" href="@TradeUi.ListUrl(Model.Tip(0))">
+            <span class="sum-q"><i class="fas fa-arrow-down"></i> Sana borçlu olanlar</span>
+            <strong class="money-mask">@TradeUi.Money(Model.TotalReceivable)</strong>
+            <small>@(debtorCount == 0 ? "Şu an kimseden alacağın yok" : $"{debtorCount} hesaptan toplayacağın para")</small>
+        </a>
+        <a class="sum-card is-out" href="@TradeUi.ListUrl(Model.Tip(2))">
+            <span class="sum-q"><i class="fas fa-arrow-up"></i> Senin borcun</span>
+            <strong class="money-mask">@TradeUi.Money(Model.SupplierOpen)</strong>
+            <small>@day.SupplierDative ve diğer tedarikçilere ödeyeceğin para</small>
+        </a>
+        <a class="sum-card @(Model.Late.Count > 0 ? "is-alert" : "")" href="/Home/OdemeTakvimi">
+            <span class="sum-q"><i class="fas fa-calendar-week"></i> Bu hafta ödeyeceğin</span>
+            <strong class="money-mask">@TradeUi.Money(weekDue)</strong>
+            <small>@(Model.Late.Count > 0 ? $"Dikkat: {Model.Late.Count} ödeme gecikti ({TradeUi.Money(lateTotal)})" : "Gecikmiş ödemen yok")</small>
+        </a>
+    </div>
+
+    <div class="todo">
+        <div class="todo-title">
+            <h3>Bugün ne yapmalısın?</h3>
+            <small>Defterine göre en önemli işler</small>
+        </div>
+        <ul>
+            @foreach (var item in todos)
+            {
+                <li class="todo-item @item.Tone">
+                    <span class="todo-ic"><i class="fas @item.Icon"></i></span>
+                    <span class="todo-text">@item.Text</span>
+                    <a class="todo-go" href="@item.Href">@item.Action <i class="fas fa-arrow-right"></i></a>
+                </li>
+            }
+        </ul>
+    </div>
+</section>

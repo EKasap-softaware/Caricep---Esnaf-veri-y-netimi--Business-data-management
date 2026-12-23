@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using ksp1.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace ksp1.Models
 {
@@ -23,10 +24,12 @@ namespace ksp1.Models
         public DbSet<User> Users { get; set; }
         public DbSet<CariKategori> CariKategorileri { get; set; }
         public DbSet<OdemePlani> OdemePlanlari { get; set; }
+        public DbSet<AbonelikTalebi> AbonelikTalepleri { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.HasDefaultSchema(DatabaseSchema.Name);
 
             modelBuilder.Entity<CariIslem>()
                 .HasOne(x => x.Cari)
@@ -48,6 +51,9 @@ namespace ksp1.Models
                 .HasIndex(x => x.Email)
                 .IsUnique();
 
+            modelBuilder.Entity<User>()
+                .HasIndex(x => x.TradeCode);
+
             modelBuilder.Entity<HazirUrun>()
                 .HasIndex(x => new { x.OwnerAdminId, x.Ad })
                 .IsUnique();
@@ -61,6 +67,14 @@ namespace ksp1.Models
                 .WithMany()
                 .HasForeignKey(x => x.CariId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<AbonelikTalebi>()
+                .ToTable("AbonelikTalepleri", DatabaseSchema.SubscriptionName)
+                .HasIndex(x => x.UserId);
+
+            modelBuilder.Entity<AbonelikTalebi>()
+                .Property(x => x.Amount)
+                .HasPrecision(18, 2);
         }
     }
 }

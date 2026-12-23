@@ -1,0 +1,132 @@
+@using ksp1.Services.Trades
+@inject ITradeCatalog TradeCatalog
+@{
+    var trade = ViewData["Trade"] as ITradeProfile;
+    if (trade == null && ViewData["TradeFromCookie"] as bool? == true)
+    {
+        trade = TradeCatalog.Find(TradeSelection.Read(Context));
+    }
+
+    var chrome = ViewData["Chrome"] as string ?? "full";
+    var title = ViewData["Title"] as string ?? "Caricep | Ücretsiz cari takip";
+    var description = ViewData["Description"] as string ?? "Herkes için ücretsiz cari defter. Veresiye, müşteri alacağı, tedarikçi borcu, gider ve ödeme takvimi tek yerde.";
+    var isLoggedIn = User.Identity?.IsAuthenticated == true;
+    var themeStyle = trade == null ? "" : $"--t-accent:{trade.Accent};--t-soft:{trade.Soft};";
+    var signupUrl = trade == null ? "/kayit" : "/kayit?esnaf=" + trade.Code;
+    var loginUrl = trade == null ? "/giris" : "/giris?esnaf=" + trade.Code;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>@title</title>
+    <meta name="description" content="@description" />
+    <meta name="theme-color" content="@(trade?.Accent ?? "#0f766e")" />
+    <meta name="application-name" content="Caricep" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Caricep" />
+    @await RenderSectionAsync("Meta", required: false)
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="/images/caricep-icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
+</head>
+<body class="pub pub-@chrome" data-trade="@(trade?.Code)" style="@themeStyle">
+    @if (chrome == "full")
+    {
+        <header class="p-nav">
+            <div class="wrap p-nav-in">
+                <a class="brand" href="/">
+                    <img src="/images/caricep-icon.svg" alt="" width="34" height="34" />
+                    <span>Caricep</span>
+                </a>
+                <nav class="p-links" aria-label="Ana menü">
+                    <a href="/#bolumler">Kimler kullanır</a>
+                    <a href="/#nasil">Nasıl çalışır</a>
+                    <a href="/#olcek">İşletmeler için</a>
+                    <a href="/#guvenlik">Güvenlik</a>
+                    @if (ksp1.Services.Billing.BillingSwitch.Enabled)
+                    {
+                        <a href="/abonelik">Fiyatlar</a>
+                    }
+                </nav>
+                <div class="p-actions">
+                    @if (isLoggedIn)
+                    {
+                        <a class="btn btn-primary" href="/Home/Index">Panele git <i class="fa-solid fa-arrow-right"></i></a>
+                    }
+                    else
+                    {
+                        <a class="btn btn-ghost hide-sm" href="@loginUrl">Giriş yap</a>
+                        <a class="btn btn-primary" href="@signupUrl">Ücretsiz başla</a>
+                    }
+                </div>
+            </div>
+        </header>
+    }
+
+    @RenderBody()
+
+    @if (chrome == "full")
+    {
+        <footer class="p-foot">
+            <div class="wrap p-foot-grid">
+                <div class="p-foot-brand">
+                    <a class="brand" href="/">
+                        <img src="/images/caricep-icon.svg" alt="" width="34" height="34" />
+                        <span>Caricep</span>
+                    </a>
+                    <p>Herkes için ücretsiz cari hesap, alacak ve ödeme takibi.</p>
+                    <span class="p-foot-secure"><i class="fa-solid fa-lock"></i> Verilerin şifreli bağlantıyla korunur.</span>
+                </div>
+                <div>
+                    <h4>Kimler kullanır</h4>
+                    <ul>
+                        <li><a href="/#bolumler"><i class="fa-solid fa-store"></i> Esnaf ve dükkanlar</a></li>
+                        <li><a href="/#bolumler"><i class="fa-solid fa-screwdriver-wrench"></i> Usta ve serbest çalışan</a></li>
+                        <li><a href="/#bolumler"><i class="fa-solid fa-truck-ramp-box"></i> Toptancı ve bayi</a></li>
+                        <li><a href="/#bolumler"><i class="fa-solid fa-briefcase"></i> Hizmet işletmesi</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>Ürün</h4>
+                    <ul>
+                        <li><a href="/#nasil">Nasıl çalışır</a></li>
+                        <li><a href="/#olcek">İşletmeler için</a></li>
+                        @if (ksp1.Services.Billing.BillingSwitch.Enabled)
+                        {
+                            <li><a href="/abonelik">Paketler</a></li>
+                        }
+                        <li><a href="/#guvenlik">Güvenlik ve KVKK</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>Hesap</h4>
+                    <ul>
+                        <li><a href="/giris">Giriş yap</a></li>
+                        <li><a href="/kayit">Kayıt ol</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>İletişim</h4>
+                    <ul>
+                        <li><a href="mailto:kasap40534@gmail.com">kasap40534@gmail.com</a></li>
+                        <li><a href="tel:05445618871">0544 561 88 71</a></li>
+                        <li class="muted">Denizli</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="wrap p-foot-bottom">
+                <span>&copy; @DateTime.Now.Year Caricep · Geliştirici: Emre Kasap · Tüm hakları saklıdır.</span>
+                <span><a href="/#guvenlik">Kişisel veriler (KVKK)</a></span>
+            </div>
+        </footer>
+    }
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
