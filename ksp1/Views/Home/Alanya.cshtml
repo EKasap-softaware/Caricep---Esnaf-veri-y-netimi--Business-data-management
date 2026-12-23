@@ -20,7 +20,7 @@
                         <tr>
                             <td class="fw-bold">@x.Ad <br><small class="fw-normal text-muted">@x.Telefon</small></td>
                             <td>@(x.Islemler?.FirstOrDefault()?.Tarih.ToString("dd.MM.yyyy") ?? "-")</td>
-                            <td class="text-danger fw-bold">@x.Alacak.ToString("N2") ₺</td>
+                            <td class="text-danger fw-bold">@x.Alacak.ToString("N2", ksp1.Ui.TradeUi.Tr) ₺</td>
                             <td class="text-end">
                                 <a href="/Home/LokantaDetay/@x.Id" class="btn btn-sm btn-light border">Detay</a>
                             </td>

@@ -13,7 +13,7 @@
         <div class="card bg-danger text-white shadow-sm">
             <div class="card-body p-2 px-3">
                 <small class="opacity-75">Güncel Bakiye</small>
-                <h3 class="mb-0 fw-bold">@Model.Bakiye.ToString("N2") ₺</h3>
+                <h3 class="mb-0 fw-bold">@Model.Bakiye.ToString("N2", ksp1.Ui.TradeUi.Tr) ₺</h3>
             </div>
         </div>
     </div>
@@ -48,7 +48,7 @@
                         <td>@islem.UrunCinsi</td>
                         <td>@(islem.Miktar > 0 ? islem.Miktar + " Kg" : "-")</td>
                         <td class="fw-bold @(islem.IslemTuru=="Satis" ? "text-danger":"text-success")">
-                            @(islem.IslemTuru == "Satis" ? "-" : "+") @islem.Tutar.ToString("N2") ₺
+                            @(islem.IslemTuru == "Satis" ? "-" : "+") @islem.Tutar.ToString("N2", ksp1.Ui.TradeUi.Tr) ₺
                         </td>
                     </tr>
                 }

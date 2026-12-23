@@ -4,6 +4,7 @@ using System.Text;
 using ksp1.Models;
 using ksp1.Security;
 using ksp1.Services.Billing;
+using ksp1.Services.Reports;
 using ksp1.Services.Trades;
 using ksp1.Ui;
 using Microsoft.AspNetCore.Authorization;
@@ -23,13 +24,15 @@ namespace ksp1.Controllers
         private readonly IPlanGuard _planGuard;
         private readonly IPlanResolver _plans;
         private readonly IActiveTradeResolver _activeTrade;
+        private readonly ReportBuilder _reports;
 
-        public IsletmeController(Context context, IPlanGuard planGuard, IPlanResolver plans, IActiveTradeResolver activeTrade)
+        public IsletmeController(Context context, IPlanGuard planGuard, IPlanResolver plans, IActiveTradeResolver activeTrade, ReportBuilder reports)
         {
             _context = context;
             _planGuard = planGuard;
             _plans = plans;
             _activeTrade = activeTrade;
+            _reports = reports;
         }
 
         private int CurrentUserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
@@ -121,6 +124,59 @@ namespace ksp1.Controllers
             return csv.ToFile(this, $"hareketler-{year}-{month:00}.csv");
         }
 
+        [HttpGet("/isletme/cariler.{format:regex(^(xlsx|pdf)$)}")]
+        public async Task<IActionResult> Cariler(string format, string? tip, CancellationToken cancellationToken)
+        {
+            string[]? tips = null;
+            if (!string.IsNullOrWhiteSpace(tip))
+            {
+                var groups = TradeUi.Groups((await _activeTrade.ResolveAsync(User, HttpContext))?.Profile);
+                var index = TradeUi.GroupIndex(tip.Trim(), groups);
+                tips = index >= 0 ? TradeUi.TipsFor(groups, index) : new[] { tip.Trim() };
+            }
+
+            return await ReportFileAsync(format, "cariler", async shop => await _reports.CarilerAsync(CurrentUserId, shop, tips, tip?.Trim(), cancellationToken));
+        }
+
+        [HttpGet("/isletme/hareketler.{format:regex(^(xlsx|pdf)$)}")]
+        public Task<IActionResult> Hareketler(string format, int? yil, int? ay, CancellationToken cancellationToken) =>
+            ReportFileAsync(format, "hareketler", async shop => await _reports.HareketlerAsync(CurrentUserId, shop, ReadMonth(yil, ay), cancellationToken));
+
+        [HttpGet("/isletme/giderler.{format:regex(^(xlsx|pdf)$)}")]
+        public Task<IActionResult> Giderler(string format, int? yil, int? ay, CancellationToken cancellationToken) =>
+            ReportFileAsync(format, "giderler", async shop => await _reports.GiderlerAsync(CurrentUserId, shop, ReadMonth(yil, ay), cancellationToken));
+
+        [HttpGet("/isletme/ekstre/{id:int}.{format:regex(^(xlsx|pdf)$)}")]
+        public Task<IActionResult> Ekstre(int id, string format, CancellationToken cancellationToken) =>
+            ReportFileAsync(format, "ekstre-" + id, shop => _reports.EkstreAsync(CurrentUserId, shop, id, cancellationToken));
+
+        private static DateTime ReadMonth(int? yil, int? ay) => new(
+            yil is >= 2000 and <= 2100 ? yil.Value : DateTime.Today.Year,
+            ay is >= 1 and <= 12 ? ay.Value : DateTime.Today.Month,
+            1);
+
+        private async Task<IActionResult> ReportFileAsync(string format, string name, Func<string, Task<ReportTable?>> build)
+        {
+            var decision = await _planGuard.CanUseAsync(User, PlanFeatures.ReportExport);
+            if (!decision.Allowed)
+            {
+                return Upgrade(decision);
+            }
+
+            var table = await build(await ShopNameAsync());
+            if (table == null)
+            {
+                return NotFound();
+            }
+
+            AddAuditLog("Rapor", "Export", $"{table.Title} {format} olarak alındı ({table.Rows.Count} satır).");
+            await _context.SaveChangesAsync();
+            var fileName = $"{name}-{DateTime.Today:yyyy-MM-dd}.{format}";
+            return format == "pdf"
+                ? File(PdfExporter.Build(table), "application/pdf", fileName)
+                : File(ExcelExporter.Build(table), ExcelExporter.ContentType, fileName);
+        }
+
         [HttpGet("/isletme/hatirlat/{id:int}")]
         public async Task<IActionResult> Hatirlat(int id)
         {
@@ -193,6 +249,11 @@ namespace ksp1.Controllers
 
         private async Task<string> ShopNameAsync()
         {
+            if (!string.Equals(User.FindFirstValue("AccountTable"), "Users", StringComparison.OrdinalIgnoreCase))
+            {
+                return User.Identity?.Name ?? "Caricep";
+            }
+
             var row = await _context.Users.AsNoTracking()
                 .Where(x => x.Id == CurrentUserId)
                 .Select(x => new { x.BusinessName, x.FullName })

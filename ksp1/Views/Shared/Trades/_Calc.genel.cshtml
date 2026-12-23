@@ -2,8 +2,10 @@
 @model TradeDashboardModel
 @{
     var hedef = Model.Answer("hedefMarj", 20);
-    var alis = Model.MonthAlis > 0 ? Model.MonthAlis : 100000;
-    var satis = Model.MonthSatis > 0 ? Model.MonthSatis : Math.Round(alis * 1.4m);
+    var kayitVar = Model.MonthAlis > 0 || Model.MonthSatis > 0 || Model.MonthExpense > 0;
+    var alis = kayitVar ? Model.MonthAlis : 100000;
+    var satis = kayitVar ? Model.MonthSatis : 140000;
+    var gider = kayitVar ? Model.MonthExpense : 20000;
 }
 <section class="calc" id="hesap">
     <div class="calc-in">
@@ -11,11 +13,11 @@
             <div class="eyebrow"><i class="fas fa-calculator"></i> Kâr hesabı</div>
             <h3>Bu ay gerçekte ne kazandın?</h3>
         </div>
-        <p>Aylık alış ve satış bu ayki defterden geldi. İstersen değiştir.</p>
+        <p>@(kayitVar ? "Satış, alış ve gider bu ayki defterinden geldi. İstersen değiştir." : "Bu ay kaydın yok, rakamlar örnektir. İstersen değiştir.")</p>
         <div class="calc-fields-2">
             <partial name="Trades/_CalcField" model='new CalcFieldVm("satis", "Aylık satış", "TL", satis)' />
             <partial name="Trades/_CalcField" model='new CalcFieldVm("alis", "Aylık alış", "TL", alis)' />
-            <partial name="Trades/_CalcField" model='new CalcFieldVm("gider", "Aylık gider", "TL", 20000)' />
+            <partial name="Trades/_CalcField" model='new CalcFieldVm("gider", "Aylık gider", "TL", gider)' />
             <partial name="Trades/_CalcField" model='new CalcFieldVm("hedefMarj", "Hedef marj", "%", hedef)' />
             <partial name="Trades/_CalcField" model='new CalcFieldVm("urunMaliyet", "Bir işin maliyeti", "TL", 100)' />
         </div>

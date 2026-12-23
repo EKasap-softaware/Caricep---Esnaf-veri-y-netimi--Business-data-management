@@ -7,6 +7,7 @@
 @inject IAntiforgery Antiforgery
 @inject ITradeCatalog Trades
 @inject IActiveTradeResolver TradeResolver
+@inject IConfiguration Configuration
 @functions {
     public sealed record NavLink(string Label, string Icon, string Href, bool Active);
     public sealed record NavSection(string Title, List<NavLink> Links);
@@ -94,6 +95,11 @@
         sections[0].Links.Add(new(nav.CalcLabel, nav.CalcIcon, "/Home/Hesap", isAt("Home", "Hesap")));
     }
 
+    if (ksp1.Services.Assistant.AsistanService.Hazir(Configuration))
+    {
+        sections[0].Links.Insert(1, new("Asistan", "fa-microphone", "/asistan", isAt("Asistan", "Index")));
+    }
+
     var bottomLinks = new List<NavLink>
     {
         new(nav.HomeShort, nav.HomeIcon, "/Home/Index", isAt("Home", "Index")),
@@ -140,7 +146,7 @@
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="request-verification-token" content="@antiforgeryTokens.RequestToken" />
     <title>@pageTitle - Caricep</title>
 
@@ -474,7 +480,7 @@
                     return;
                 }
 
-                if (['Cari', 'CariIslem', 'CariKategori'].includes(event.entityName)) {
+                if (['Cari', 'CariIslem', 'CariKategori'].includes(event.entityName) && !document.querySelector('.asistan')) {
                     setTimeout(() => location.reload(), 500);
                 }
             });

@@ -142,6 +142,8 @@ namespace ksp1.Ui
 
         private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
+        public static CultureInfo Tr => Turkish;
+
         private static readonly TradeNavSpec Generic = new(
             "Genel bakış", "fa-chart-pie", "Panel",
             "Hesap", "fa-calculator", "Hesap",

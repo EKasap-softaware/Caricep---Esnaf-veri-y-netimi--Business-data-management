@@ -448,3 +448,80 @@ body.app-body {
 
 /* ---------- Yönetim tabloları ---------- */
 .adm-card.app-card { overflow: hidden; }
+
+
+/* ---------- Ana sayfa grafikleri ---------- */
+.month-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.month-stat { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.month-stat span { display: block; color: var(--muted); font-size: .82rem; }
+.month-stat strong { display: block; margin-top: 2px; font-family: var(--font-head); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.chart-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.chart-card { grid-column: span 2; margin: 0; padding: 16px 18px; background: #fff; }
+.chart-card.is-wide { grid-column: span 3; }
+.chart-card.is-full { grid-column: 1 / -1; }
+.chart-card figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.chart-card h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.chart-card small { color: var(--muted); }
+.chart-box { position: relative; height: 240px; }
+.chart-box.is-short { height: 170px; }
+.chart-empty { display: grid; place-items: center; height: 100%; padding: 16px; color: var(--muted); text-align: center; }
+
+@media (max-width: 991.98px) {
+  .month-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chart-card, .chart-card.is-wide { grid-column: 1 / -1; }
+}
+
+/* ---------- Tablolar: rakamlar kesilmesin ---------- */
+.soft-table th, .soft-table td { padding: 10px 12px; }
+.soft-table td.text-end, .soft-table th.text-end { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.app-content .text-warning { color: var(--amber) !important; }
+
+/* ---------- Ödeme takvimi ---------- */
+.app-content .calendar-weekdays, .app-content .calendar-grid { gap: 6px; }
+.app-content .calendar-cell { min-height: 104px; padding: 8px; gap: 6px; }
+.app-content .event-chip { min-width: 0; padding: 5px 7px; font-size: 11px; }
+.app-content .event-chip span, .app-content .event-chip strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.app-content .calendar-events { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+
+/* ---------- Asistan ---------- */
+.asistan { max-width: 760px; margin: 0 auto; }
+.asistan .page-hero { margin-bottom: 16px; }
+.asistan-kutu { display: flex; flex-direction: column; height: min(620px, calc(100dvh - 290px)); min-height: 340px; background: #fff; }
+.asistan-akis { display: flex; flex: 1; flex-direction: column; gap: 10px; padding: 18px; overflow-y: auto; }
+.asistan-ornek { display: flex; flex-wrap: wrap; gap: 8px; }
+.balon { align-self: flex-start; max-width: 85%; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); white-space: pre-line; overflow-wrap: anywhere; }
+.balon.is-ben { align-self: flex-end; background: var(--t-accent); color: #fff; }
+.balon.is-ok { background: var(--green-soft); color: var(--green); }
+.balon.is-hata { background: var(--red-soft); color: var(--red); }
+.balon-link { align-self: flex-start; color: var(--t-accent); font-weight: 600; }
+.onaylar { display: grid; gap: 8px; }
+.onay { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--t-line); border-radius: var(--radius); }
+.asistan-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+#asistanMik.is-dinliyor { border-color: var(--red); background: var(--red); color: #fff; }
+
+/* ---------- Telefonda sığan tablolar ---------- */
+.movement-panel:not(.hepsi) .eski-hareket { display: none !important; }
+
+@media (max-width: 575.98px) {
+  .soft-table th, .soft-table td { padding: 9px 6px; font-size: .8rem; }
+  .soft-table th:first-child, .soft-table td:first-child { padding-left: 12px !important; }
+  .report-section .soft-table th:nth-child(n+2):nth-child(-n+4),
+  .report-section .soft-table td:nth-child(n+2):nth-child(-n+4):not([colspan]) { display: none; }
+  .app-content .report-mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-content .report-mini-grid div:last-child { grid-column: 1 / -1; }
+  .movement-panel[data-view="table"] .movement-table th:nth-child(2),
+  .movement-panel[data-view="table"] .movement-table td:nth-child(2),
+  .movement-panel[data-view="table"] .movement-table th:nth-child(5),
+  .movement-panel[data-view="table"] .movement-table td:nth-child(5),
+  .movement-panel[data-view="table"] .movement-sub { display: none; }
+  .movement-panel[data-view="table"] .movement-table { min-width: 0 !important; }
+  .movement-panel[data-view="table"] .movement-table th,
+  .movement-panel[data-view="table"] .movement-table td { padding: 10px 8px !important; font-size: .82rem; }
+  .app-content .event-chip { height: 7px; padding: 0; border-radius: 4px; overflow: hidden; }
+  .app-content .event-chip > * { visibility: hidden; }
+  .app-content .event-planned { background: var(--brand-amber); }
+  .app-content .event-manual { background: var(--blue); }
+  .app-content .event-paid { background: var(--green); }
+  .app-content .calendar-cell { min-height: 58px; }
+  .app-content .calendar-events > .small { display: none; }
+}

@@ -19,13 +19,13 @@
         todos.Add(("is-accent", day.BuyIcon, $"{day.SupplierName} hesabını aç. Mal aldıkça borcun buraya yazılır.", TradeUi.ListUrl(Model.Tip(2), true), "Ekle"));
     }
 
-    foreach (var islem in Model.Late.Take(2))
+    foreach (var islem in Model.Late.Take(1))
     {
         var gun = (today - TradeUi.DueDate(islem).Date).Days;
         todos.Add(("is-red", "fa-triangle-exclamation", $"{islem.Cari?.Ad ?? "Bir tedarikçi"} için yapman gereken {TradeUi.Money(islem.Tutar)} ödeme {gun} gün gecikti.", $"/Home/CariDetay/{islem.CariId}", "Hesaba git"));
     }
 
-    foreach (var islem in Model.Upcoming.Where(x => (TradeUi.DueDate(x).Date - today).Days <= 2).Take(2))
+    foreach (var islem in Model.Upcoming.Where(x => (TradeUi.DueDate(x).Date - today).Days <= 2).Take(1))
     {
         var gun = (TradeUi.DueDate(islem).Date - today).Days;
         var ne = gun <= 0 ? "bugün" : gun == 1 ? "yarın" : $"{gun} gün sonra";
@@ -82,7 +82,7 @@
             <small>Defterine göre en önemli işler</small>
         </div>
         <ul>
-            @foreach (var item in todos)
+            @foreach (var item in todos.Take(3))
             {
                 <li class="todo-item @item.Tone">
                     <span class="todo-ic"><i class="fas @item.Icon"></i></span>

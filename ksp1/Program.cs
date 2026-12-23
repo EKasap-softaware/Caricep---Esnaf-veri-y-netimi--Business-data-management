@@ -1,6 +1,7 @@
 using ksp1.Models;
 using ksp1.Models.ApiResponses;
 using ksp1.Hubs;
+using ksp1.Infrastructure;
 using ksp1.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Antiforgery;
@@ -33,9 +34,14 @@ builder.Services.AddRateLimiter(options =>
             AutoReplenishment = true
         });
     });
+
+    // Yapay zeka her istekte para yazar: kullanıcı başına dakikada 15 istek.
+    options.AddPolicy("asistan", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst("AccountTable")?.Value + ":" + context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
-builder.Services.AddControllersWithViews()
+builder.Services.AddControllersWithViews(options => options.ModelBinderProviders.Insert(0, new DecimalBinderProvider()))
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.PropertyNamingPolicy = null;
@@ -70,6 +76,8 @@ builder.Services.AddDbContextPool<Context>(options =>
 
 builder.Services.AddSingleton<IRabbitMqPublisher, RabbitMqPublisher>();
 builder.Services.AddHostedService<VeriBakimService>();
+builder.Services.AddScoped<ksp1.Services.Reports.ReportBuilder>();
+builder.Services.AddHttpClient<ksp1.Services.Assistant.AsistanService>(client => client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddSingleton<IAdminMessageStore, FileAdminMessageStore>();
 builder.Services.AddScoped<IRealtimeEventService, RealtimeEventService>();
 builder.Services.AddSingleton<ksp1.Services.Trades.ITradeCatalog, ksp1.Services.Trades.TradeCatalog>();
@@ -206,7 +214,7 @@ app.Use(async (context, next) =>
     context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
     context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
     context.Response.Headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
-    context.Response.Headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    context.Response.Headers.TryAdd("Permissions-Policy", "camera=(), microphone=(self), geolocation=()");
     if (context.Request.Path.StartsWithSegments("/giris") || context.Request.Path.StartsWithSegments("/kayit"))
     {
         context.Response.Headers.TryAdd("Cache-Control", "no-store, no-cache, max-age=0");
@@ -231,9 +239,9 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseCors("CaricepCors");
-app.UseRateLimiter();
 app.UseSession();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();

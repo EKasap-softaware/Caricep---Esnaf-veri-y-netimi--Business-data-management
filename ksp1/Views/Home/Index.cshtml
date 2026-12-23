@@ -8,6 +8,8 @@
 <partial name="Trades/_Dashboard" model="Model" />
 
 @section Scripts {
+    <script src="~/lib/chartjs/chart.umd.js" asp-append-version="true"></script>
+    <script src="~/js/grafik.js" asp-append-version="true"></script>
     <script>
         $(function () {
             if (localStorage.getItem('privacyMode') === 'true') {

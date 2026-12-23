@@ -3,7 +3,7 @@
 @{
     var data = Model.Data;
     var today = DateTime.Today;
-    var items = data.Late.Take(4).Concat(data.Upcoming.Take(6)).ToList();
+    var items = data.Late.Take(3).Concat(data.Upcoming).Take(5).ToList();
     var months = new[] { "Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara" };
 }
 <section class="app-card h-100">

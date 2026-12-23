@@ -24,7 +24,7 @@
             <div class="card-body d-flex align-items-center justify-content-between">
                 <div>
                     <h6 class="text-success fw-bold small text-uppercase mb-1">Toplam Stok</h6>
-                    <h3 class="fw-bold text-dark mb-0">@Model.Sum(x => x.Kilo).ToString("N2") <small class="fs-6 text-muted">KG</small></h3>
+                    <h3 class="fw-bold text-dark mb-0">@Model.Sum(x => x.Kilo).ToString("N2", ksp1.Ui.TradeUi.Tr) <small class="fs-6 text-muted">KG</small></h3>
                 </div>
                 <i class="fas fa-weight-hanging fa-2x text-success opacity-50"></i>
             </div>
@@ -35,7 +35,7 @@
             <div class="card-body d-flex align-items-center justify-content-between">
                 <div>
                     <h6 class="text-danger fw-bold small text-uppercase mb-1">Toplam Maliyet</h6>
-                    <h3 class="fw-bold text-dark mb-0">₺@Model.Sum(x => x.Kilo * x.AlisFiyati).ToString("N2")</h3>
+                    <h3 class="fw-bold text-dark mb-0">₺@Model.Sum(x => x.Kilo * x.AlisFiyati).ToString("N2", ksp1.Ui.TradeUi.Tr)</h3>
                 </div>
                 <i class="fas fa-coins fa-2x text-danger opacity-50"></i>
             </div>
@@ -76,10 +76,10 @@
                         </td>
                         <td><span class="badge bg-light text-dark border">@x.Cins</span></td>
 
-                        <td class="fw-bold">@(x.Kilo == 1 ? "-" : x.Kilo.ToString("N2"))</td>
-                        <td>@(x.Kilo == 1 ? "-" : x.AlisFiyati.ToString("N2"))</td>
+                        <td class="fw-bold">@(x.Kilo == 1 ? "-" : x.Kilo.ToString("N2", ksp1.Ui.TradeUi.Tr))</td>
+                        <td>@(x.Kilo == 1 ? "-" : x.AlisFiyati.ToString("N2", ksp1.Ui.TradeUi.Tr))</td>
 
-                        <td class="text-danger fw-bold">@((x.Kilo * x.AlisFiyati).ToString("N2")) ₺</td>
+                        <td class="text-danger fw-bold">@((x.Kilo * x.AlisFiyati).ToString("N2", ksp1.Ui.TradeUi.Tr)) ₺</td>
                         <td class="text-end pe-4">
                             <button class="btn btn-sm btn-outline-danger border-0" onclick="del(@x.Id)"><i class="fas fa-trash"></i></button>
                         </td>

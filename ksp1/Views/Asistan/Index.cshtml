@@ -1,0 +1,45 @@
+@model bool
+@{
+    ViewData["Title"] = "Asistan";
+    var ornekler = new[] { "Ahmet'e 500 lira veresiye yaz", "Ayşe'nin borcu ne kadar?", "Elektrik faturası 840 lira", "Bugünün özeti" };
+}
+<div class="asistan">
+    <div class="page-hero">
+        <h3 class="mb-1">Asistan</h3>
+        <small class="text-muted">Ne yapmak istediğini yaz ya da söyle. Sen onaylamadan hiçbir şey kaydedilmez.</small>
+    </div>
+
+    @if (!Model)
+    {
+        <div class="app-card p-4 text-center">
+            <strong>Asistan henüz açılmadı.</strong>
+            <p class="text-muted mb-0">Yakında buradan sesli ve yazılı kayıt yapabileceksin.</p>
+        </div>
+    }
+    else
+    {
+        <section class="app-card asistan-kutu">
+            <div class="asistan-akis" id="asistanAkis" aria-live="polite">
+                <div class="balon">Merhaba! Örneğin şunları deneyebilirsin:</div>
+                <div class="asistan-ornek">
+                    @foreach (var ornek in ornekler)
+                    {
+                        <button type="button" class="btn btn-outline-secondary btn-sm">@ornek</button>
+                    }
+                </div>
+            </div>
+            <form class="asistan-form" id="asistanForm" autocomplete="off">
+                <button type="button" class="btn btn-outline-secondary" id="asistanMik" aria-label="Sesle söyle" hidden><i class="fas fa-microphone"></i></button>
+                <input class="form-control" id="asistanMesaj" maxlength="500" placeholder="Yaz ya da mikrofona bas" aria-label="Mesajın">
+                <button type="submit" class="btn btn-accent" aria-label="Gönder"><i class="fas fa-paper-plane"></i></button>
+            </form>
+        </section>
+        <small class="text-muted d-block mt-2">Yazdığın cümle, anlaşılması için yapay zeka servisine gönderilir. Sesini yazıya tarayıcın çevirir.</small>
+    }
+</div>
+@section Scripts {
+    @if (Model)
+    {
+        <script src="~/js/asistan.js" asp-append-version="true"></script>
+    }
+}

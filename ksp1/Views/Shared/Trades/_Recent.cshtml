@@ -7,7 +7,7 @@
     <div class="app-card-head">
         <div>
             <h3>@Model.Title</h3>
-            <small>@(Model.Subtitle ?? "Deftere yazılan son 8 kayıt")</small>
+            <small>@(Model.Subtitle ?? "Deftere yazılan son 5 kayıt")</small>
         </div>
         <a class="card-link" href="/Home/Raporlar">Rapor</a>
     </div>
@@ -23,7 +23,7 @@
         else
         {
             <div class="list-rows">
-                @foreach (var islem in data.Recent)
+                @foreach (var islem in data.Recent.Take(5))
                 {
                     var incoming = islem.IslemTuru == "Tahsilat";
                     var outgoing = islem.IslemTuru == "Odeme" || islem.IslemTuru == "Alis";

@@ -10,7 +10,7 @@ namespace ksp1.Services
     }
 
     /// <summary>
-    /// RabbitMQ:HostName ayarlı değilse hiçbir şey yapmaz. Ayarlıysa mesajı kuyruğa atar ve
+    /// RabbitMQ:Uri (bulut RabbitMQ, örn. amqps://...) ya da RabbitMQ:HostName ayarlı değilse hiçbir şey yapmaz. Ayarlıysa mesajı kuyruğa atar ve
     /// arka planda gönderir; kullanıcı RabbitMQ bağlantısını beklemez.
     /// </summary>
     public class RabbitMqPublisher : IRabbitMqPublisher
@@ -28,7 +28,7 @@ namespace ksp1.Services
             _configuration = configuration;
             _logger = logger;
 
-            if (string.IsNullOrWhiteSpace(configuration["RabbitMQ:HostName"]))
+            if (string.IsNullOrWhiteSpace(configuration["RabbitMQ:Uri"]) && string.IsNullOrWhiteSpace(configuration["RabbitMQ:HostName"]))
             {
                 return;
             }
@@ -113,6 +113,12 @@ namespace ksp1.Services
             if (int.TryParse(_configuration["RabbitMQ:Port"], out var port))
             {
                 factory.Port = port;
+            }
+
+            var uri = _configuration["RabbitMQ:Uri"];
+            if (!string.IsNullOrWhiteSpace(uri))
+            {
+                factory.Uri = new Uri(uri);
             }
 
             _connection = factory.CreateConnection();

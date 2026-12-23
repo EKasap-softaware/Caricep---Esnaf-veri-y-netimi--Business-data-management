@@ -330,3 +330,51 @@ document.addEventListener('submit', event => {
         window.setTimeout(() => buttons.forEach(button => { button.disabled = false; }), 5000);
     }, 0);
 });
+
+// PDF paylaşma: telefonda WhatsApp, e-posta gibi uygulamaları açar; desteklenmiyorsa dosyayı indirir.
+document.addEventListener('click', async event => {
+    const link = event.target.closest('a[data-pdf-paylas]');
+    if (!link) {
+        return;
+    }
+
+    event.preventDefault();
+    if (link.dataset.hazirlaniyor) {
+        return;
+    }
+
+    link.dataset.hazirlaniyor = '1';
+    try {
+        const response = await fetch(link.href);
+        if (!response.ok || !(response.headers.get('content-type') || '').includes('pdf')) {
+            window.location.href = link.href;
+            return;
+        }
+
+        const name = /filename="?([^";]+)/.exec(response.headers.get('content-disposition') || '')?.[1] || 'caricep.pdf';
+        const file = new File([await response.blob()], name, { type: 'application/pdf' });
+        const mobile = window.matchMedia('(pointer: coarse)').matches;
+        if (mobile && navigator.canShare?.({ files: [file] })) {
+            try {
+                await navigator.share({ files: [file], title: name });
+                return;
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    return;
+                }
+            }
+        }
+
+        const url = URL.createObjectURL(file);
+        const download = document.createElement('a');
+        download.href = url;
+        download.download = name;
+        download.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+        showCaricepToast('PDF indirildi. WhatsApp veya e-postaya ekleyebilirsin.', 'success');
+    } catch {
+        showCaricepToast('PDF hazırlanamadı. Tekrar dene.', 'warning');
+    } finally {
+        delete link.dataset.hazirlaniyor;
+    }
+});

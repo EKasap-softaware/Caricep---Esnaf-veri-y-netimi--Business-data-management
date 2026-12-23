@@ -19,7 +19,7 @@
         {
             yuruyenBakiye -= islem.Tutar;
         }
-        else
+        else if (islem.IslemTuru != "OdemePlani")
         {
             yuruyenBakiye += islem.Tutar;
         }
@@ -42,7 +42,7 @@
         return string.IsNullOrWhiteSpace(item.Aciklama) ? "-" : item.Aciklama;
     };
 
-    Func<decimal, string> paraMetni = tutar => tutar.ToString("N2") + " TL";
+    Func<decimal, string> paraMetni = tutar => tutar.ToString("N2", ksp1.Ui.TradeUi.Tr) + " TL";
     Func<ksp1.Models.CariIslem, bool> borcYazanIslem = item =>
         item.IslemTuru == "Satis" || item.IslemTuru == "BorcEkle" || item.IslemTuru == "Odeme";
     Func<ksp1.Models.CariIslem, string> verilenMetni = item => item.IslemTuru switch
@@ -161,7 +161,7 @@
                         var borcTutari = borcYazanIslem(item) ? item.Tutar : 0;
                         var alacakTutari = borcYazanIslem(item) ? 0 : item.Tutar;
                         var miktarText = item.Miktar > 0
-                            ? item.Miktar.ToString("N2") + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
+                            ? item.Miktar.ToString("N2", ksp1.Ui.TradeUi.Tr) + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
                             : "-";
                         var detaySatiri = string.Join(" · ", new[]
                         {
@@ -266,13 +266,13 @@
                         var borcTutari = borcYazanIslem(item) ? item.Tutar : 0;
                         var alacakTutari = borcYazanIslem(item) ? 0 : item.Tutar;
                         var miktarText = item.Miktar > 0
-                            ? item.Miktar.ToString("N2") + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
+                            ? item.Miktar.ToString("N2", ksp1.Ui.TradeUi.Tr) + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
                             : "-";
                         var vadeText = item.VadeTarihi.HasValue ? item.VadeTarihi.Value.ToString("dd.MM.yyyy") : "-";
 
                         <tr>
                             <td>@item.Tarih.ToString("dd.MM.yyyy")</td>
-                            <td>@item.IslemTuru</td>
+                            <td>@ksp1.Services.Reports.ReportBuilder.MovementLabel(item.IslemTuru)</td>
                             <td>
                                 <strong>@verilenMetni(item)</strong>
                                 @if (borcYazanIslem(item) && !string.IsNullOrWhiteSpace(item.Aciklama) && item.Aciklama != item.UrunCinsi)
@@ -332,19 +332,15 @@
                         <i class="fas fa-calendar-plus me-2"></i>Hatırlatma Ekle
                     </button>
                 }
-                <a href="/Home/OdemeTakvimi" class="btn btn-outline-warning rounded-pill px-4 fw-bold d-print-none">
-                    <i class="fas fa-calendar-days me-2"></i>Ödeme Takvimi
-                </a>
-                <button class="btn btn-outline-danger rounded-pill px-4 fw-bold d-print-none" type="button" onclick="window.print()">
-                    <i class="fas fa-file-pdf me-2"></i>Ekstre Yazdır
-                </button>
+                <a class="btn btn-accent" href="/isletme/ekstre/@(Model.Id).pdf" data-pdf-paylas><i class="fas fa-share-nodes me-2"></i>PDF paylaş</a>
+                <a class="btn btn-outline-secondary" href="/isletme/ekstre/@(Model.Id).xlsx"><i class="fas fa-file-excel me-2"></i>Excel</a>
             </div>
         </div>
 
         <div class="cari-summary-panel net-only">
             <div class="balance-focus @(Model.Bakiye >= 0 ? "is-debt" : "is-credit")">
                 <span>Net Bakiye</span>
-                <strong class="money-mask">@Math.Abs(Model.Bakiye).ToString("N2") TL</strong>
+                <strong class="money-mask">@Math.Abs(Model.Bakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
                 <small>@bakiyeDurumu</small>
             </div>
         </div>
@@ -475,8 +471,10 @@
                     }
                     else
                     {
+                        var sira = 0;
                         foreach (var item in tersSiraliIslemler)
                         {
+                            sira++;
                             var satirBakiye = bakiyeHaritasi[item.Id];
                             var isBorc = borcYazanIslem(item);
                             var badgeClass = item.IslemTuru switch
@@ -500,9 +498,9 @@
                                 _ => "Hareket"
                             };
                             var miktarText = item.Miktar > 0
-                                ? item.Miktar.ToString("N2") + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
+                                ? item.Miktar.ToString("N2", ksp1.Ui.TradeUi.Tr) + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
                                 : string.Empty;
-                            var fiyatText = item.BirimFiyat > 0 ? item.BirimFiyat.ToString("N2") + " TL" : string.Empty;
+                            var fiyatText = item.BirimFiyat > 0 ? item.BirimFiyat.ToString("N2", ksp1.Ui.TradeUi.Tr) + " TL" : string.Empty;
                             var vadeText = item.IslemTuru == "Alis" && item.VadeTarihi.HasValue
                                 ? "Vade: " + item.VadeTarihi.Value.ToString("dd.MM.yyyy")
                                 : string.Empty;
@@ -516,11 +514,11 @@
                                 _ => amountLabel
                             };
 
-                            <tr>
+                            <tr class="@(sira > 15 ? "eski-hareket" : null)">
                                 <td data-label="Tarih">
                                     <div class="date-cell">@item.Tarih.ToString("dd.MM.yyyy")</div>
                                 </td>
-                                <td data-label="İşlem"><span class="movement-badge @badgeClass">@item.IslemTuru</span></td>
+                                <td data-label="İşlem"><span class="movement-badge @badgeClass">@ksp1.Services.Reports.ReportBuilder.MovementLabel(item.IslemTuru)</span></td>
                                 <td data-label="Detay">
                                     <div class="movement-title">@esnafEtiketi</div>
                                     @if (!string.IsNullOrWhiteSpace(gosterimMetni(item)) && gosterimMetni(item) != "-")
@@ -546,8 +544,8 @@
                                         <div class="small text-muted mt-1">@item.Aciklama</div>
                                     }
                                 </td>
-                                <td data-label="Tutar" class="text-end fw-bold @amountClass money-mask">@amountSign@item.Tutar.ToString("N2") TL</td>
-                                <td data-label="Bakiye" class="text-end fw-bold @netClass money-mask">@Math.Abs(satirBakiye).ToString("N2") TL</td>
+                                <td data-label="Tutar" class="text-end fw-bold @amountClass money-mask">@amountSign@item.Tutar.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
+                                <td data-label="Bakiye" class="text-end fw-bold @netClass money-mask">@Math.Abs(satirBakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
                                 <td data-label="İşlem" class="text-end">
                                     <button class="btn btn-sm btn-outline-primary me-1"
                                             type="button"
@@ -575,6 +573,12 @@
                 </tbody>
             </table>
         </div>
+        @if (tersSiraliIslemler.Count > 15)
+        {
+            <div class="text-center p-3">
+                <button class="btn btn-outline-secondary" type="button" onclick="document.getElementById('movementPanel').classList.add('hepsi'); this.parentElement.remove();">Eski @(tersSiraliIslemler.Count - 15) hareketi göster</button>
+            </div>
+        }
     </div>
 </div>
 

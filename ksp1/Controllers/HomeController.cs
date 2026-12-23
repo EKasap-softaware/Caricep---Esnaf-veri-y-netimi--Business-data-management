@@ -4,6 +4,7 @@ using ksp1.Models.ViewModels;
 using ksp1.Security;
 using ksp1.Services;
 using ksp1.Services.Billing;
+using ksp1.Services.Reports;
 using ksp1.Services.Trades;
 using ksp1.Ui;
 using Microsoft.AspNetCore.Authorization;
@@ -95,6 +96,13 @@ namespace ksp1.Controllers
         public async Task<IActionResult> Index()
         {
             return View(await BuildDashboardAsync());
+        }
+
+        /// <summary>Ana sayfa grafiklerinin verisi. Sayfa hemen açılsın diye ayrı istenir.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Grafikler(CancellationToken cancellationToken)
+        {
+            return Json(await ChartService.BuildAsync(_context, CurrentUserId, DateTime.Today, cancellationToken));
         }
 
         public async Task<IActionResult> Hesap()
@@ -1050,7 +1058,7 @@ namespace ksp1.Controllers
             {
                 Year = monthStart.Year,
                 Month = monthStart.Month,
-                MonthLabel = monthStart.ToString("MMMM yyyy"),
+                MonthLabel = monthStart.ToString("MMMM yyyy", TradeUi.Tr),
                 PlannedThisMonthTotal = plannedEvents.Where(x => x.Date.Date >= monthStart && x.Date.Date <= monthEnd).Sum(x => x.Amount),
                 PaidThisMonthTotal = paidEvents.Where(x => x.Date.Date >= monthStart && x.Date.Date <= monthEnd).Sum(x => x.Amount),
                 OverdueTotal = plannedEvents.Where(x => x.Date.Date < today).Sum(x => x.Amount),

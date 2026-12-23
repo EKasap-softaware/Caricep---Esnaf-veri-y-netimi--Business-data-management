@@ -4,28 +4,35 @@
 @{
     ViewData["Title"] = "Raporlar";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    string Tutar(decimal value) => value == 0 ? "-" : ksp1.Ui.TradeUi.Money(value);
     var canExport = (await PlanResolver.ResolveAsync(User)).Has(PlanFeatures.ReportExport);
 }
 
 <div class="page-hero d-flex justify-content-between align-items-center gap-3 mb-4 p-4">
     <div>
         <div class="page-eyebrow mb-2">Raporlama</div>
-        <h3 class="mb-1">Kategori Raporları</h3>
+        <h3 class="mb-1">Raporlar</h3>
         <small class="text-muted">Cari gruplarınızı borç, alacak, bakiye ve dönem hareketleriyle birlikte görün.</small>
     </div>
     <div class="action-pills">
         @if (canExport)
         {
-            <a href="/isletme/cariler.csv" class="btn btn-outline-dark rounded-pill px-3" title="Tüm cariler, Excel'de açılır"><i class="fas fa-file-csv me-1"></i>Cariler</a>
-            <a href="/isletme/hareketler.csv" class="btn btn-outline-dark rounded-pill px-3" title="Bu ayın hareketleri, Excel'de açılır"><i class="fas fa-file-csv me-1"></i>Bu ayın hareketleri</a>
+            <div class="dropdown">
+                <button class="btn btn-accent dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-file-arrow-down me-2"></i>Excel veya PDF al</button>
+                <ul class="dropdown-menu dropdown-menu-end app-menu">
+                    <li><a class="dropdown-item" href="/isletme/cariler.xlsx"><i class="fas fa-file-excel"></i>Cariler, Excel</a></li>
+                    <li><a class="dropdown-item" href="/isletme/hareketler.xlsx"><i class="fas fa-file-excel"></i>Bu ayın hareketleri, Excel</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="/isletme/cariler.pdf" data-pdf-paylas><i class="fas fa-share-nodes"></i>Cariler, PDF paylaş</a></li>
+                    <li><a class="dropdown-item" href="/isletme/hareketler.pdf" data-pdf-paylas><i class="fas fa-share-nodes"></i>Bu ayın hareketleri, PDF paylaş</a></li>
+                </ul>
+            </div>
         }
         else
         {
-            <a href="@PlanLinks.Compare" class="btn btn-outline-dark rounded-pill px-3" style="opacity:.75" title="Excel'e dışa aktarma Esnaf ve üstü paketlerde"><i class="fas fa-file-csv me-1"></i>Excel'e aktar <i class="fas fa-lock ms-1" style="font-size:.75em"></i></a>
+            <a href="@PlanLinks.Compare" class="btn btn-outline-secondary"><i class="fas fa-lock me-2"></i>Excel veya PDF al</a>
         }
-        <a href="/isletme/islem-gecmisi" class="btn btn-outline-dark rounded-pill px-3"><i class="fas fa-clock-rotate-left me-1"></i>İşlem geçmişi</a>
-        <a href="/Home/Index" class="btn btn-outline-dark rounded-pill px-3">Genel Bakış</a>
-        <a href="/Home/OdemeTakvimi" class="btn btn-dark rounded-pill px-3">Ödeme Takvimi</a>
+        <a href="/isletme/islem-gecmisi" class="btn btn-outline-secondary"><i class="fas fa-clock-rotate-left me-2"></i>İşlem geçmişi</a>
     </div>
 </div>
 
@@ -42,7 +49,7 @@
         <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
                 <small>Toplam Borç</small>
-                <strong class="text-danger">@Model.ToplamBorc.ToString("N2") TL</strong>
+                <strong class="text-danger">@Model.ToplamBorc.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
             </div>
         </div>
     </div>
@@ -50,7 +57,7 @@
         <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
                 <small>Toplam Alacak</small>
-                <strong class="text-success">@Model.ToplamAlacak.ToString("N2") TL</strong>
+                <strong class="text-success">@Model.ToplamAlacak.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
             </div>
         </div>
     </div>
@@ -58,7 +65,7 @@
         <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
                 <small>Net Bakiye</small>
-                <strong class="@(Model.NetBakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(Model.NetBakiye).ToString("N2") TL</strong>
+                <strong class="@(Model.NetBakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(Model.NetBakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
             </div>
         </div>
     </div>
@@ -93,10 +100,10 @@
                             {
                                 <tr>
                                     <td class="fw-semibold">@item.Donem</td>
-                                    <td class="text-end text-danger fw-bold">@item.Satis.ToString("N2") TL</td>
-                                    <td class="text-end text-primary fw-bold">@item.Alis.ToString("N2") TL</td>
-                                    <td class="text-end text-success fw-bold">@item.Tahsilat.ToString("N2") TL</td>
-                                    <td class="text-end text-warning fw-bold">@item.Odeme.ToString("N2") TL</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Satis)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Alis)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Tahsilat)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Odeme)</td>
                                 </tr>
                             }
                         }
@@ -133,10 +140,10 @@
                             {
                                 <tr>
                                     <td class="fw-semibold">@item.Donem</td>
-                                    <td class="text-end text-danger fw-bold">@item.Satis.ToString("N2") TL</td>
-                                    <td class="text-end text-primary fw-bold">@item.Alis.ToString("N2") TL</td>
-                                    <td class="text-end text-success fw-bold">@item.Tahsilat.ToString("N2") TL</td>
-                                    <td class="text-end text-warning fw-bold">@item.Odeme.ToString("N2") TL</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Satis)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Alis)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Tahsilat)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Odeme)</td>
                                 </tr>
                             }
                         }
@@ -160,23 +167,23 @@
                     <div class="report-mini-grid">
                         <div>
                             <span>Toplam Borç</span>
-                            <strong class="text-danger">@kategori.ToplamBorc.ToString("N2") TL</strong>
+                            <strong class="text-danger">@kategori.ToplamBorc.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
                         </div>
                         <div>
                             <span>Toplam Alacak</span>
-                            <strong class="text-success">@kategori.ToplamAlacak.ToString("N2") TL</strong>
+                            <strong class="text-success">@kategori.ToplamAlacak.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
                         </div>
                         <div>
                             <span>Net Bakiye</span>
-                            <strong class="@(kategori.NetBakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(kategori.NetBakiye).ToString("N2") TL</strong>
+                            <strong class="@(kategori.NetBakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(kategori.NetBakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
                         </div>
                         <div>
                             <span>Bugün Satış / Alış</span>
-                            <strong>@kategori.GunlukSatis.ToString("N2") / @kategori.GunlukAlis.ToString("N2") TL</strong>
+                            <strong>@kategori.GunlukSatis.ToString("N0", ksp1.Ui.TradeUi.Tr) / @kategori.GunlukAlis.ToString("N0", ksp1.Ui.TradeUi.Tr) TL</strong>
                         </div>
                         <div>
                             <span>Bu Ay Satış / Alış</span>
-                            <strong>@kategori.AylikSatis.ToString("N2") / @kategori.AylikAlis.ToString("N2") TL</strong>
+                            <strong>@kategori.AylikSatis.ToString("N0", ksp1.Ui.TradeUi.Tr) / @kategori.AylikAlis.ToString("N0", ksp1.Ui.TradeUi.Tr) TL</strong>
                         </div>
                     </div>
                 </div>
@@ -213,9 +220,9 @@
                                             }
                                         </td>
                                         <td>@(string.IsNullOrWhiteSpace(cari.Telefon) ? "-" : cari.Telefon)</td>
-                                        <td class="text-end text-danger fw-semibold">@cari.Borc.ToString("N2") TL</td>
-                                        <td class="text-end text-success fw-semibold">@cari.Alacak.ToString("N2") TL</td>
-                                        <td class="text-end fw-bold @(cari.Bakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(cari.Bakiye).ToString("N2") TL</td>
+                                        <td class="text-end text-danger fw-semibold">@cari.Borc.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
+                                        <td class="text-end text-success fw-semibold">@cari.Alacak.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
+                                        <td class="text-end fw-bold @(cari.Bakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(cari.Bakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
                                         <td class="text-end">
                                             <a href="/Home/CariDetay/@cari.Id" class="btn btn-sm btn-outline-dark rounded-pill px-3">Aç</a>
                                         </td>

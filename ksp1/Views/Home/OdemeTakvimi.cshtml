@@ -33,13 +33,11 @@
         <button class="btn btn-accent rounded-pill px-3 fw-bold" type="button" data-bs-toggle="modal" data-bs-target="#manualPlanModal" data-yeni-trigger>
             <i class="fas fa-plus me-1"></i>Ödeme Planı Ekle
         </button>
-        <a href="/Home/OdemeTakvimi?year=@previousMonth.Year&month=@previousMonth.Month" class="btn btn-outline-secondary rounded-pill px-3">
-            <i class="fas fa-chevron-left me-1"></i>Önceki Ay
-        </a>
-        <a href="/Home/OdemeTakvimi?year=@DateTime.Today.Year&month=@DateTime.Today.Month" class="btn btn-dark rounded-pill px-3">Bu Ay</a>
-        <a href="/Home/OdemeTakvimi?year=@nextMonth.Year&month=@nextMonth.Month" class="btn btn-outline-secondary rounded-pill px-3">
-            Sonraki Ay<i class="fas fa-chevron-right ms-1"></i>
-        </a>
+        <div class="btn-group" role="group" aria-label="Ay seç">
+            <a href="/Home/OdemeTakvimi?year=@previousMonth.Year&month=@previousMonth.Month" class="btn btn-outline-secondary" aria-label="Önceki ay"><i class="fas fa-chevron-left"></i></a>
+            <a href="/Home/OdemeTakvimi" class="btn btn-outline-secondary">Bu ay</a>
+            <a href="/Home/OdemeTakvimi?year=@nextMonth.Year&month=@nextMonth.Month" class="btn btn-outline-secondary" aria-label="Sonraki ay"><i class="fas fa-chevron-right"></i></a>
+        </div>
     </div>
 </div>
 
@@ -57,7 +55,7 @@
         <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
                 <small>Bu Ay Planlanan</small>
-                <strong class="text-warning">@Model.PlannedThisMonthTotal.ToString("N2") TL</strong>
+                <strong class="text-warning">@Model.PlannedThisMonthTotal.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
             </div>
         </div>
     </div>
@@ -65,7 +63,7 @@
         <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
                 <small>Bu Ay Ödenen</small>
-                <strong class="text-success">@Model.PaidThisMonthTotal.ToString("N2") TL</strong>
+                <strong class="text-success">@Model.PaidThisMonthTotal.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
             </div>
         </div>
     </div>
@@ -73,7 +71,7 @@
         <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
                 <small>Geciken Toplam</small>
-                <strong class="text-danger">@Model.OverdueTotal.ToString("N2") TL</strong>
+                <strong class="text-danger">@Model.OverdueTotal.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
             </div>
         </div>
     </div>
@@ -81,21 +79,9 @@
         <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
                 <small>7 Gün İçinde</small>
-                <strong class="text-primary">@Model.UpcomingWeekTotal.ToString("N2") TL</strong>
+                <strong class="text-primary">@Model.UpcomingWeekTotal.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
             </div>
         </div>
-    </div>
-</div>
-
-<div class="payment-help mb-4">
-    <div>
-        <div class="fw-bold">Ödeme takvimi nasıl çalışır?</div>
-        <div class="small text-muted">Alış kayıtlarının vadesi otomatik plan olarak gelir. Manuel plan sadece hatırlatma amaçlıdır; cari bakiyeyi değiştirmez.</div>
-    </div>
-    <div class="action-pills">
-        <span class="badge text-bg-warning px-3 py-2">Sarı: Planlanan</span>
-        <span class="badge text-bg-info px-3 py-2">Mavi: Manuel</span>
-        <span class="badge text-bg-success px-3 py-2">Yeşil: Ödenen</span>
     </div>
 </div>
 
@@ -164,7 +150,7 @@
             <div class="card-header bg-white border-0 pt-4 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
                     <h5 class="fw-bold mb-1">@Model.MonthLabel</h5>
-                    <small class="text-muted">Sarı otomatik vade, mavi manuel hatırlatma, yeşil gerçekleşen ödeme.</small>
+                    <small class="text-muted">Bir güne dokunup ödeme planı ekleyebilirsin.</small>
                 </div>
                 <div class="action-pills small">
                     <span class="badge rounded-pill text-bg-warning px-3 py-2">Planlanan</span>
@@ -207,7 +193,7 @@
                                     <div class="fw-semibold text-dark">@item.CariAd</div>
                                     <div class="small text-muted">@item.Date.ToString("dd.MM.yyyy") - @item.Detail</div>
                                 </div>
-                                <div class="fw-bold text-danger">@item.Amount.ToString("N2") TL</div>
+                                <div class="fw-bold text-danger">@item.Amount.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</div>
                             </a>
                         }
                     }
@@ -232,7 +218,7 @@
                                     <div class="fw-semibold text-dark">@item.CariAd</div>
                                     <div class="small text-muted">@item.Date.ToString("dd.MM.yyyy") - @item.Detail</div>
                                 </div>
-                                <div class="fw-bold text-primary">@item.Amount.ToString("N2") TL</div>
+                                <div class="fw-bold text-primary">@item.Amount.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</div>
                             </a>
                         }
                     }
@@ -257,7 +243,7 @@
                                     <div class="fw-semibold text-dark">@item.CariAd</div>
                                     <div class="small text-muted">@item.Date.ToString("dd.MM.yyyy") - @item.Detail</div>
                                 </div>
-                                <div class="fw-bold text-success">@item.Amount.ToString("N2") TL</div>
+                                <div class="fw-bold text-success">@item.Amount.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</div>
                             </a>
                         }
                     }
@@ -296,6 +282,8 @@
             bootstrap.Modal.getOrCreateInstance(document.getElementById('manualPlanModal')).show();
         }
 
+        const kacis = text => { const el = document.createElement('i'); el.textContent = text; return el.innerHTML; };
+
         function renderCalendar() {
             const grid = document.getElementById('calendarGrid');
             const firstDay = new Date(calendarYear, calendarMonth - 1, 1);
@@ -321,18 +309,18 @@
                 dayEvents.slice(0, 2).forEach(item => {
                     const badgeClass = item.EventType === 'Paid' ? 'event-paid' : (item.IsManualPlan ? 'event-manual' : 'event-planned');
                     eventHtml += `<a class="event-chip ${badgeClass}" href="/Home/CariDetay/${item.CariId}" onclick="event.stopPropagation()">
-                        <span>${item.CariAd}</span>
-                        <strong>${Number(item.Amount).toFixed(2)} TL</strong>
+                        <span>${kacis(item.CariAd)}</span>
+                        <strong>${Math.round(item.Amount).toLocaleString("tr-TR")} TL</strong>
                     </a>`;
                 });
 
                 if (dayEvents.length > 2) {
-                    eventHtml += `<div class="small text-muted fw-semibold mt-1">+${dayEvents.length - 2} kayıt daha</div>`;
+                    eventHtml += `<div class="small text-muted fw-semibold mt-1">+${dayEvents.length - 2} daha</div>`;
                 }
 
                 html += `<div class="calendar-cell ${isToday ? 'today-cell' : ''}" role="button" tabindex="0" onclick="openPlanForDate('${dateKey}')" onkeydown="if(event.key === 'Enter' || event.key === ' '){ event.preventDefault(); openPlanForDate('${dateKey}'); }" aria-label="${dayNumber}. güne ödeme planı ekle">
                     <div class="calendar-day">${dayNumber}</div>
-                    <div class="calendar-events">${eventHtml || '<div class="small text-muted">Boş</div>'}</div>
+                    <div class="calendar-events">${eventHtml}</div>
                 </div>`;
             }
 

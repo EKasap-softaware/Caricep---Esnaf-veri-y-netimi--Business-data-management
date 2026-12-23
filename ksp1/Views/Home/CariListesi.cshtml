@@ -37,7 +37,7 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
     var groupTitle = groupIndex >= 0 ? nav.GroupLabels[groupIndex] : baslik;
     var extraKategoriler = kategoriler.Where(k => TradeUi.GroupIndex(k, tradeGroups) < 0).ToList();
-    var csvUrl = "/isletme/cariler.csv?tip=" + Uri.EscapeDataString(tip);
+    var csvUrl = "/isletme/cariler.xlsx?tip=" + Uri.EscapeDataString(tip);
 }
 
 <link rel="stylesheet" href="~/css/plans.css" asp-append-version="true" />
@@ -50,7 +50,7 @@
 {
     <div class="pl-banner">
         <i class="fa-solid fa-triangle-exclamation mt-1"></i>
-        <div>@effectivePlan.Plan.Name paketinde @planUsage.CariLimit?.ToString("N0") cari sınırına geldin. Mevcut hesaplara yazmaya devam edebilirsin; yeni cari için <a href="@PlanLinks.Compare">paketini yükselt</a>.</div>
+        <div>@effectivePlan.Plan.Name paketinde @planUsage.CariLimit?.ToString("N0", ksp1.Ui.TradeUi.Tr) cari sınırına geldin. Mevcut hesaplara yazmaya devam edebilirsin; yeni cari için <a href="@PlanLinks.Compare">paketini yükselt</a>.</div>
     </div>
 }
 
@@ -69,13 +69,14 @@
         {
             <a class="pl-usage @usageTone" href="/abonelik" title="@effectivePlan.Plan.Name paketi">
                 <i class="fa-solid fa-address-book"></i>
-                @planUsage.CariCount.ToString("N0")@(planUsage.CariLimit == null ? " cari" : " / " + planUsage.CariLimit.Value.ToString("N0") + " cari")
+                @planUsage.CariCount.ToString("N0", ksp1.Ui.TradeUi.Tr)@(planUsage.CariLimit == null ? " cari" : " / " + planUsage.CariLimit.Value.ToString("N0", ksp1.Ui.TradeUi.Tr) + " cari")
                 · @effectivePlan.Plan.Name
             </a>
         }
         @if (canExport)
         {
-            <a class="btn btn-outline-secondary rounded-pill px-3" href="@csvUrl" title="Bu grubu Excel'de açılan CSV olarak indir"><i class="fas fa-file-csv me-1"></i>Excel</a>
+            <a class="btn btn-outline-secondary rounded-pill px-3" href="@csvUrl" title="Bu grubu Excel dosyası olarak indir"><i class="fas fa-file-excel me-1"></i>Excel</a>
+            <a class="btn btn-outline-secondary rounded-pill px-3" href="@csvUrl.Replace(".xlsx", ".pdf")" data-pdf-paylas><i class="fas fa-share-nodes me-1"></i>PDF</a>
         }
         else
         {
@@ -185,7 +186,7 @@
                             <div class="d-flex justify-content-between align-items-end">
                                 <div>
                                     <small class="text-uppercase text-muted fw-bold d-block mb-1">Güncel bakiye</small>
-                                    <div class="fw-bold fs-5 @bakiyeRenk money-mask">@Math.Abs(bakiye).ToString("N2") TL</div>
+                                    <div class="fw-bold fs-5 @bakiyeRenk money-mask">@Math.Abs(bakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</div>
                                 </div>
                                 <span class="badge bg-light @bakiyeRenk border">@durumText</span>
                             </div>
@@ -236,7 +237,7 @@
                                 </td>
                                 <td>@(string.IsNullOrWhiteSpace(item.Telefon) ? "-" : item.Telefon)</td>
                                 <td class="text-muted">@(string.IsNullOrWhiteSpace(item.Adres) ? "Adres bilgisi yok" : item.Adres)</td>
-                                <td class="text-end fw-bold @bakiyeRenk money-mask">@Math.Abs(bakiye).ToString("N2") TL</td>
+                                <td class="text-end fw-bold @bakiyeRenk money-mask">@Math.Abs(bakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
                                 <td><span class="badge bg-light @bakiyeRenk border">@durumText</span></td>
                                 <td class="text-end">
                                     @if (groupIndex != 2 && bakiye > 0 && !string.IsNullOrWhiteSpace(item.Telefon))

@@ -15,45 +15,31 @@
         <h3 class="mb-1"><i class="fas fa-wallet text-warning me-2"></i>Gider Yönetimi</h3>
         <small class="text-muted">Kira, fatura, yakıt ve günlük masrafları kategorilere ayırıp net görün.</small>
     </div>
-    <button class="btn btn-accent fw-bold rounded-pill px-4" type="button" data-bs-toggle="modal" data-bs-target="#mGider" data-yeni-trigger>
-        <i class="fas fa-plus me-2"></i>Yeni Gider
-    </button>
-</div>
-
-<div class="card border-0 shadow-sm mb-4 filter-card">
-    <div class="card-body p-4">
-        <form method="get" action="/Home/Gider" class="row g-3 align-items-end">
-            <div class="col-md-8">
-                <label class="form-label">Kategoriye göre göster</label>
-                <select name="kategori" class="form-select form-select-lg">
-                    <option value="Hepsi" selected="@(seciliKategori == "Hepsi")">Tüm giderler</option>
-                    @foreach (var kategori in tumKategoriler)
-                    {
-                        <option value="@kategori" selected="@(seciliKategori == kategori)">@kategori</option>
-                    }
-                </select>
-            </div>
-            <div class="col-md-4 d-grid">
-                <button class="btn btn-dark btn-lg fw-bold" type="submit">
-                    <i class="fas fa-filter me-2"></i>Filtrele
-                </button>
-            </div>
-        </form>
-        @if (seciliKategori != "Hepsi")
-        {
-            <div class="mt-3">
-                <a href="/Home/Gider" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Filtreyi temizle</a>
-            </div>
-        }
+    <div class="action-pills">
+        <a class="btn btn-outline-secondary" href="/isletme/giderler.xlsx"><i class="fas fa-file-excel me-2"></i>Excel</a>
+        <a class="btn btn-outline-secondary" href="/isletme/giderler.pdf" data-pdf-paylas><i class="fas fa-share-nodes me-2"></i>PDF paylaş</a>
+        <button class="btn btn-accent" type="button" data-bs-toggle="modal" data-bs-target="#mGider" data-yeni-trigger><i class="fas fa-plus me-2"></i>Yeni gider</button>
     </div>
 </div>
+
+<form method="get" action="/Home/Gider" class="mb-4">
+    <label class="form-label" for="giderKategori">Kategori</label>
+    <select name="kategori" id="giderKategori" class="form-select" style="max-width: 320px" onchange="this.form.submit()">
+        <option value="Hepsi" selected="@(seciliKategori == "Hepsi")">Tüm giderler</option>
+        @foreach (var kategori in tumKategoriler)
+        {
+            <option value="@kategori" selected="@(seciliKategori == kategori)">@kategori</option>
+        }
+    </select>
+    <noscript><button class="btn btn-accent mt-2" type="submit">Göster</button></noscript>
+</form>
 
 <div class="row g-3 mb-4">
     <div class="col-6 col-xl-3">
         <div class="card border-0 shadow-sm h-100 stat-card">
             <div class="card-body">
                 <small>Bugün</small>
-                <strong class="text-danger">₺@(((decimal)ViewBag.Gunluk).ToString("N2"))</strong>
+                <strong class="text-danger">@(((decimal)ViewBag.Gunluk).ToString("N2", ksp1.Ui.TradeUi.Tr)) TL</strong>
             </div>
         </div>
     </div>
@@ -61,7 +47,7 @@
         <div class="card border-0 shadow-sm h-100 stat-card">
             <div class="card-body">
                 <small>Bu Ay</small>
-                <strong class="text-danger">₺@(((decimal)ViewBag.Aylik).ToString("N2"))</strong>
+                <strong class="text-danger">@(((decimal)ViewBag.Aylik).ToString("N2", ksp1.Ui.TradeUi.Tr)) TL</strong>
             </div>
         </div>
     </div>
@@ -69,7 +55,7 @@
         <div class="card border-0 shadow-sm h-100 stat-card">
             <div class="card-body">
                 <small>Bu Yıl</small>
-                <strong class="text-danger">₺@(((decimal)ViewBag.Yillik).ToString("N2"))</strong>
+                <strong class="text-danger">@(((decimal)ViewBag.Yillik).ToString("N2", ksp1.Ui.TradeUi.Tr)) TL</strong>
             </div>
         </div>
     </div>
@@ -91,7 +77,7 @@
                 <small class="text-muted">Kategorilere göre dağılım</small>
             </div>
             <div class="card-body p-4">
-                <canvas id="expenseCategoryChart" height="130"></canvas>
+                <div class="chart-box"><canvas id="expenseCategoryChart" role="img" aria-label="Bu ayın giderleri, kategoriye göre"></canvas></div>
             </div>
         </div>
     </div>
@@ -114,7 +100,7 @@
                                 <strong>@item.Tur</strong>
                                 <span>@item.Adet kayıt</span>
                             </div>
-                            <b>₺@(((decimal)item.Toplam).ToString("N2"))</b>
+                            <b>@(((decimal)item.Toplam).ToString("N2", ksp1.Ui.TradeUi.Tr)) TL</b>
                         </div>
                     }
                 }
@@ -162,7 +148,7 @@
                             <td class="ps-4 text-muted">@x.Tarih.ToString("dd.MM.yyyy")</td>
                             <td><span class="badge bg-warning-subtle text-dark border">@x.Tur</span></td>
                             <td>@x.Aciklama</td>
-                            <td class="fw-bold text-danger text-end">-@x.Tutar.ToString("N2") ₺</td>
+                            <td class="fw-bold text-danger text-end">-@x.Tutar.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
                             <td class="text-end pe-4">
                                 <button class="btn btn-sm btn-light border" type="button" onclick="del(@x.Id)">
                                     <i class="fas fa-trash text-danger"></i>
@@ -221,7 +207,7 @@
 </div>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="~/lib/chartjs/chart.umd.js" asp-append-version="true"></script>
     <script>
         const giderLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartLabels));
         const giderValues = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartValues));
@@ -230,16 +216,14 @@
             const canvas = document.getElementById('expenseCategoryChart');
             if (canvas) {
                 new Chart(canvas, {
-                    type: 'doughnut',
-                    data: {
-                        labels: giderLabels,
-                        datasets: [{
-                            data: giderValues,
-                            backgroundColor: ['#f59e0b', '#2563eb', '#16a34a', '#dc2626', '#7c3aed', '#0891b2'],
-                            borderWidth: 0
-                        }]
-                    },
-                    options: { cutout: '62%', plugins: { legend: { position: 'bottom' } } }
+                    type: 'bar',
+                    data: { labels: giderLabels, datasets: [{ label: 'Gider', data: giderValues, backgroundColor: '#d97706', borderRadius: 4, maxBarThickness: 22 }] },
+                    options: {
+                        indexAxis: 'y',
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => ' ' + Number(x.raw).toLocaleString('tr-TR') + ' TL' } } },
+                        scales: { x: { beginAtZero: true, border: { display: false }, ticks: { maxTicksLimit: 5, callback: v => v.toLocaleString('tr-TR') } }, y: { grid: { display: false } } }
+                    }
                 });
             }
         }

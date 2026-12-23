@@ -111,7 +111,7 @@ namespace ksp1.Models
                 {
                     runningBalance -= islem.Tutar;
                 }
-                else
+                else if (islem.IslemTuru != "OdemePlani")
                 {
                     runningBalance += islem.Tutar;
                 }
