@@ -52,31 +52,5 @@ namespace ksp1.Services.Trades
             new TradeStockItem { Name = "Malzeme", Unit = "Adet" },
             new TradeStockItem { Name = "Paket", Unit = "Paket" }
         };
-
-        public TradeInsight Calculate(TradeLedger ledger, IReadOnlyDictionary<string, decimal> answers)
-        {
-            var hedef = TradeMath.Answer(answers, "hedefMarj");
-            var netKar = ledger.AylikSatis - ledger.AylikAlis - ledger.AylikGider;
-            var netMarj = TradeMath.SafeDivide(netKar, ledger.AylikSatis) * 100m;
-            var nakit = ledger.MusteriAlacak - ledger.TedarikciBorc;
-
-            return new TradeInsight
-            {
-                TradeName = Name,
-                Headline = "Kâr, alacağın tahsil edilince gerçek olur.",
-                Formula = Formula,
-                Morning = Morning,
-                PeopleLabel = PeopleLabel,
-                FirmLabel = FirmLabel,
-                SupplierLabel = SupplierLabel,
-                Metrics = new[]
-                {
-                    new TradeMetric { Label = "Bu ay net kâr", Value = TradeMath.Money(netKar), Hint = "Bu ayki satış − alış − gider." },
-                    new TradeMetric { Label = "Net marj", Value = TradeMath.Percent(netMarj), Hint = "Net kârın satışa oranı." },
-                    new TradeMetric { Label = "Hedefe fark", Value = TradeMath.Percent(netMarj - hedef), Hint = "Net marj eksi hedef. Eksi ise hedefin altındasın." },
-                    new TradeMetric { Label = "Alacak − borç", Value = TradeMath.Money(nakit), Hint = "Herkes ödese elinde kalacak fark." }
-                }
-            };
-        }
     }
 }

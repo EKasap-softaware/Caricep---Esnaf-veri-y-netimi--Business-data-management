@@ -14,7 +14,6 @@ namespace ksp1.Models
             // Burada gizli bilgi tutmuyoruz.
         }
 
-        public DbSet<Hayvann> Hayvanlar { get; set; }
         public DbSet<Gider> Giderler { get; set; }
         public DbSet<Admin> Admins { get; set; }
         public DbSet<Cari> Cariler { get; set; }
@@ -36,12 +35,6 @@ namespace ksp1.Models
                 .WithMany(x => x.Islemler)
                 .HasForeignKey(x => x.CariId)
                 .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<Hayvann>()
-                .HasOne(x => x.Cari)
-                .WithMany()
-                .HasForeignKey(x => x.CariId)
-                .OnDelete(DeleteBehavior.SetNull);
 
             modelBuilder.Entity<User>()
                 .HasIndex(x => x.Username)

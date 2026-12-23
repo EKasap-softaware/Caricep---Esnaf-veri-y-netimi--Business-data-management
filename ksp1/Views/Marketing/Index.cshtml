@@ -3,7 +3,6 @@
 @inject IPlanCatalog PlanCatalog
 @{
     Layout = "_PublicLayout";
-    var trades = ViewBag.Trades as IReadOnlyList<ITradeProfile> ?? Array.Empty<ITradeProfile>();
     var upcoming = PlanCatalog.FeatureInfo.Where(x => !x.Ready).Select(x => x.Label).ToList();
     var baseUrl = $"{Context.Request.Scheme}://{Context.Request.Host}";
     var title = "Caricep | Ücretsiz cari takip ve veresiye defteri";

@@ -42,7 +42,6 @@ namespace ksp1.Controllers
         private readonly Context _context;
         private readonly IRealtimeEventService _realtimeEvents;
         private readonly ILogger<HomeController> _logger;
-        private readonly ITradeCatalog _trades;
         private readonly IActiveTradeResolver _activeTrade;
         private readonly IPlanGuard _planGuard;
 
@@ -50,14 +49,12 @@ namespace ksp1.Controllers
             Context context,
             IRealtimeEventService realtimeEvents,
             ILogger<HomeController> logger,
-            ITradeCatalog trades,
             IActiveTradeResolver activeTrade,
             IPlanGuard planGuard)
         {
             _context = context;
             _realtimeEvents = realtimeEvents;
             _logger = logger;
-            _trades = trades;
             _activeTrade = activeTrade;
             _planGuard = planGuard;
         }
@@ -103,37 +100,6 @@ namespace ksp1.Controllers
         public async Task<IActionResult> Grafikler(CancellationToken cancellationToken)
         {
             return Json(await ChartService.BuildAsync(_context, CurrentUserId, DateTime.Today, cancellationToken));
-        }
-
-        public async Task<IActionResult> Hesap()
-        {
-            var trade = await ActiveTradeAsync();
-            if (trade == null)
-            {
-                return RedirectToAction(nameof(Index));
-            }
-
-            return View(await BuildDashboardAsync());
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> Bolum(string code, string? returnUrl)
-        {
-            var profile = _trades.Find(code);
-            var active = await ActiveTradeAsync();
-            var ownsTrade = active != null && !active.IsPreview;
-
-            if (profile != null && !ownsTrade)
-            {
-                TradeSelection.Remember(HttpContext, profile.Code);
-            }
-
-            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
-            {
-                return LocalRedirect(returnUrl);
-            }
-
-            return RedirectToAction(nameof(Index));
         }
 
         private Task<ActiveTrade?> ActiveTradeAsync() => _activeTrade.ResolveAsync(User, HttpContext);
@@ -233,20 +199,6 @@ namespace ksp1.Controllers
                 .OrderBy(GetDueDate)
                 .ToList();
 
-            var peopleOpen = people.Where(x => x.Borc > x.Alacak).Sum(x => x.Borc - x.Alacak);
-            var firmOpen = firms.Where(x => x.Borc > x.Alacak).Sum(x => x.Borc - x.Alacak);
-            var supplierOpen = suppliers.Where(x => x.Alacak > x.Borc).Sum(x => x.Alacak - x.Borc);
-
-            var insight = trade?.Profile.Calculate(new TradeLedger
-            {
-                MusteriAlacak = peopleOpen + firmOpen,
-                TedarikciBorc = supplierOpen,
-                AylikGider = monthExpense,
-                AylikSatis = monthlyTotals.GetValueOrDefault("Satis"),
-                AylikAlis = monthlyTotals.GetValueOrDefault("Alis"),
-                AktifCari = cariler.Count
-            }, trade.Answers);
-
             return new TradeDashboardModel
             {
                 Trade = trade,
@@ -276,8 +228,7 @@ namespace ksp1.Controllers
                 TodayOdeme = todayTotals.GetValueOrDefault("Odeme"),
                 MonthExpense = monthExpense,
                 ExpenseLabels = expenseTotals.Select(x => x.Category).ToArray(),
-                ExpenseValues = expenseTotals.Select(x => x.Total).ToArray(),
-                Insight = insight
+                ExpenseValues = expenseTotals.Select(x => x.Total).ToArray()
             };
         }
 

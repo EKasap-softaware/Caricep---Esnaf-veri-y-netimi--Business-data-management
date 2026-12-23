@@ -13,11 +13,11 @@ namespace ksp1.Services.Trades
         private static readonly IReadOnlyDictionary<string, string[]> LegacyGroups =
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
-                ["pastane"] = new PastaneTradeProfile().Groups.ToArray(),
-                ["kasap"] = new KasapTradeProfile().Groups.ToArray(),
-                ["market"] = new MarketTradeProfile().Groups.ToArray(),
-                ["manav"] = new ManavTradeProfile().Groups.ToArray(),
-                ["lokanta"] = new LokantaTradeProfile().Groups.ToArray()
+                ["pastane"] = new[] { "Mahalle", "Sipariş", "Uncu" },
+                ["kasap"] = new[] { "Tezgah", "Lokanta", "Besici" },
+                ["market"] = new[] { "Veresiye", "Bayi", "Toptancı" },
+                ["manav"] = new[] { "Mahalle", "Pazarcı", "Hal" },
+                ["lokanta"] = new[] { "Açık hesap", "Firma", "Mutfakçı" }
             };
 
         private readonly IReadOnlyList<ITradeProfile> _all = new[] { Caricep };

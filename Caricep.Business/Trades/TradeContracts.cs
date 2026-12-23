@@ -18,35 +18,6 @@ namespace ksp1.Services.Trades
         public required string Unit { get; init; }
     }
 
-    public sealed class TradeLedger
-    {
-        public decimal MusteriAlacak { get; init; }
-        public decimal TedarikciBorc { get; init; }
-        public decimal AylikGider { get; init; }
-        public decimal AylikSatis { get; init; }
-        public decimal AylikAlis { get; init; }
-        public int AktifCari { get; init; }
-    }
-
-    public sealed class TradeMetric
-    {
-        public required string Label { get; init; }
-        public required string Value { get; init; }
-        public required string Hint { get; init; }
-    }
-
-    public sealed class TradeInsight
-    {
-        public required string TradeName { get; init; }
-        public required string Headline { get; init; }
-        public required string Formula { get; init; }
-        public required string Morning { get; init; }
-        public required string PeopleLabel { get; init; }
-        public required string FirmLabel { get; init; }
-        public required string SupplierLabel { get; init; }
-        public required IReadOnlyList<TradeMetric> Metrics { get; init; }
-    }
-
     public interface ITradeProfile
     {
         string Code { get; }
@@ -70,7 +41,6 @@ namespace ksp1.Services.Trades
         IReadOnlyList<string> Jobs { get; }
         IReadOnlyList<TradeQuestion> Questions { get; }
         IReadOnlyList<TradeStockItem> StockItems { get; }
-        TradeInsight Calculate(TradeLedger ledger, IReadOnlyDictionary<string, decimal> answers);
     }
 
     public interface ITradeCatalog
@@ -115,52 +85,6 @@ namespace ksp1.Services.Trades
             }
 
             return decimal.TryParse(raw.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out value);
-        }
-    }
-
-    internal static class TradeMath
-    {
-        private static readonly CultureInfo Turkish = new("tr-TR");
-
-        public static decimal Answer(IReadOnlyDictionary<string, decimal> answers, string key)
-        {
-            return answers.TryGetValue(key, out var value) ? value : 0m;
-        }
-
-        public static decimal SafeDivide(decimal numerator, decimal denominator)
-        {
-            return denominator == 0 ? 0 : numerator / denominator;
-        }
-
-        public static string Money(decimal value)
-        {
-            return value.ToString("N0", Turkish) + " TL";
-        }
-
-        public static string Percent(decimal value)
-        {
-            return value.ToString("N1", Turkish) + "%";
-        }
-
-        public static string Number(decimal value, string unit)
-        {
-            return value.ToString("N1", Turkish) + " " + unit;
-        }
-
-        public static decimal Ratio(IReadOnlyDictionary<string, decimal> answers, string key)
-        {
-            var value = Answer(answers, key);
-            if (value < 0)
-            {
-                return 0;
-            }
-
-            if (value > 100)
-            {
-                return 1;
-            }
-
-            return value / 100m;
         }
     }
 }

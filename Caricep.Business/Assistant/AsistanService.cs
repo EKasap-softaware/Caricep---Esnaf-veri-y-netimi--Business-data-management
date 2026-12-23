@@ -27,7 +27,9 @@ namespace ksp1.Services.Assistant
     public sealed record AsistanCevap(string Mesaj, IReadOnlyList<AsistanOnay>? Onaylar = null, string? Link = null);
 
     /// <summary>
-    /// Yazılı ya da sesli isteği Langflow'a gönderir, dönen niyeti uygulamanın kurallarıyla cevaba çevirir.
+    /// Yazılı ya da sesli isteği yapay zekaya gönderir, dönen niyeti uygulamanın kurallarıyla cevaba çevirir.
+    /// İki yol var: Asistan:LangflowUrl doluysa Langflow, değilse Asistan:AnthropicApiKey ile doğrudan Claude.
+    /// Paylaşımlı hostingde Langflow kurulamadığı için canlıda ikinci yol kullanılır.
     /// Yapay zeka veritabanına ulaşmaz ve hiçbir şey kaydetmez: yalnızca cümleyi anlar.
     /// </summary>
     public sealed class AsistanService
@@ -36,6 +38,13 @@ namespace ksp1.Services.Assistant
         private const decimal EnBuyukTutar = 100_000_000m;
         private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
         private static readonly JsonSerializerOptions JsonOptions = new() { NumberHandling = JsonNumberHandling.AllowReadingFromString };
+
+        // langflow/caricep-asistan.json akışındaki talimatın aynısı; birini değiştirirsen diğerini de değiştir.
+        private static readonly Lazy<string> Talimat = new(() =>
+        {
+            using var reader = new StreamReader(typeof(AsistanService).Assembly.GetManifestResourceStream("asistan-talimat.txt")!);
+            return reader.ReadToEnd();
+        });
 
         private readonly Context _context;
         private readonly HttpClient _http;
@@ -51,6 +60,9 @@ namespace ksp1.Services.Assistant
         }
 
         public static bool Hazir(IConfiguration configuration) =>
+            LangflowVar(configuration) || !string.IsNullOrWhiteSpace(configuration["Asistan:AnthropicApiKey"]);
+
+        private static bool LangflowVar(IConfiguration configuration) =>
             !string.IsNullOrWhiteSpace(configuration["Asistan:LangflowUrl"]) && !string.IsNullOrWhiteSpace(configuration["Asistan:FlowId"]);
 
         public async Task<AsistanCevap> SorAsync(int ownerId, string[] groups, string mesaj, CancellationToken ct = default)
@@ -58,18 +70,46 @@ namespace ksp1.Services.Assistant
             AsistanKomut? komut;
             try
             {
-                komut = KomutOku(await LangflowAsync(mesaj, ct));
+                komut = KomutOku(LangflowVar(_configuration) ? await LangflowAsync(mesaj, ct) : await ClaudeAsync(mesaj, ct));
             }
             catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException
                 || (ex is OperationCanceledException && !ct.IsCancellationRequested))
             {
-                _logger.LogError(ex, "Langflow cevap vermedi ya da cevabi okunamadi.");
+                _logger.LogError(ex, "Yapay zeka cevap vermedi ya da cevabi okunamadi.");
                 return new AsistanCevap("Asistana şu an ulaşamıyorum. Kaydını menüden elle yapabilirsin.");
             }
 
             return komut == null
                 ? new AsistanCevap("Bunu anlayamadım. Örneğin \"Ahmet'e 500 lira veresiye yaz\" diyebilirsin.")
                 : await CevaplaAsync(ownerId, groups, komut, ct);
+        }
+
+        private static string Girdi(string mesaj) => $"BUGÜN: {DateTime.Today:yyyy-MM-dd}\nMESAJ: {mesaj}";
+
+        private async Task<string> ClaudeAsync(string mesaj, CancellationToken ct)
+        {
+            var url = (_configuration["Asistan:AnthropicUrl"] ?? "https://api.anthropic.com").TrimEnd('/') + "/v1/messages";
+            using var request = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = JsonContent.Create(new
+                {
+                    model = _configuration["Asistan:Model"] ?? "claude-haiku-5-5",
+                    max_tokens = 1000,
+                    system = Talimat.Value,
+                    messages = new[] { new { role = "user", content = Girdi(mesaj) } }
+                })
+            };
+            request.Headers.Add("x-api-key", _configuration["Asistan:AnthropicApiKey"]);
+            request.Headers.Add("anthropic-version", "2023-06-01");
+
+            // Uzunluğu belli tek parça gitsin; bazı ara sunucular parçalı (chunked) isteği kabul etmez.
+            await request.Content.LoadIntoBufferAsync();
+            using var response = await _http.SendAsync(request, ct);
+            response.EnsureSuccessStatusCode();
+            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            return string.Concat(json.RootElement.GetProperty("content").EnumerateArray()
+                .Where(x => x.GetProperty("type").GetString() == "text")
+                .Select(x => x.GetProperty("text").GetString()));
         }
 
         private async Task<string> LangflowAsync(string mesaj, CancellationToken ct)
@@ -79,7 +119,7 @@ namespace ksp1.Services.Assistant
             {
                 Content = JsonContent.Create(new
                 {
-                    input_value = $"BUGÜN: {DateTime.Today:yyyy-MM-dd}\nMESAJ: {mesaj}",
+                    input_value = Girdi(mesaj),
                     input_type = "chat",
                     output_type = "chat",
                     // Her istek ayrı oturum: bir işletmenin mesajı başkasının sohbetine karışmaz.
@@ -92,6 +132,8 @@ namespace ksp1.Services.Assistant
                 request.Headers.Add("x-api-key", apiKey);
             }
 
+            // Uzunluğu belli tek parça gitsin; bazı ara sunucular parçalı (chunked) isteği kabul etmez.
+            await request.Content.LoadIntoBufferAsync();
             using var response = await _http.SendAsync(request, ct);
             response.EnsureSuccessStatusCode();
             using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);

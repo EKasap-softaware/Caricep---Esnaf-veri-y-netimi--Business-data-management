@@ -245,7 +245,6 @@ app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHub<NotificationHub>("/notificationHub");
 app.MapHub<AppEventHub>("/hubs/app-events");
 app.MapControllerRoute(
     name: "default",

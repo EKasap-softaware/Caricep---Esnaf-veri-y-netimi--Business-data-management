@@ -234,56 +234,6 @@ namespace ksp1.Migrations
                     b.ToTable("Giderler");
                 });
 
-            modelBuilder.Entity("ksp1.Models.Hayvann", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal>("AlisFiyati")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<int?>("CariId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Cins")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("IsimSoyisim")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("KayitTarihi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<decimal>("Kilo")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<string>("Koy")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("KullanimAmaci")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Notlar")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<decimal>("SatisFiyati")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<DateTime>("Tarih")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CariId");
-
-                    b.ToTable("Hayvanlar");
-                });
-
             modelBuilder.Entity("ksp1.Models.HazirUrun", b =>
                 {
                     b.Property<int>("Id")
@@ -420,16 +370,6 @@ namespace ksp1.Migrations
                         .HasForeignKey("CariId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Cari");
-                });
-
-            modelBuilder.Entity("ksp1.Models.Hayvann", b =>
-                {
-                    b.HasOne("ksp1.Models.Cari", "Cari")
-                        .WithMany()
-                        .HasForeignKey("CariId")
-                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Cari");
                 });

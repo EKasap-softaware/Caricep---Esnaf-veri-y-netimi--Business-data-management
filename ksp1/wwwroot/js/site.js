@@ -49,58 +49,15 @@ function showCaricepToast(message, type = 'info') {
         <div class="caricep-toast-icon"><i class="fas fa-bell"></i></div>
         <div class="caricep-toast-body">
             <strong>Caricep</strong>
-            <span>${message}</span>
+            <span></span>
         </div>
         <button type="button" aria-label="Kapat">&times;</button>
     `;
 
+    toast.querySelector('.caricep-toast-body span').textContent = message;
     toast.querySelector('button')?.addEventListener('click', () => toast.remove());
     stack.appendChild(toast);
     window.setTimeout(() => toast.remove(), 6500);
-}
-
-async function requestCaricepNotifications() {
-    if (!('Notification' in window)) {
-        showCaricepToast('Bu tarayıcı bildirimleri desteklemiyor.', 'warning');
-        return false;
-    }
-
-    if (Notification.permission === 'granted') {
-        showCaricepToast('Bildirimler zaten açık.', 'success');
-        return true;
-    }
-
-    if (Notification.permission === 'denied') {
-        showCaricepToast('Bildirim izni tarayıcı ayarlarından kapalı görünüyor.', 'warning');
-        return false;
-    }
-
-    const permission = await Notification.requestPermission();
-    const allowed = permission === 'granted';
-    showCaricepToast(allowed ? 'Bildirimler açıldı.' : 'Bildirim izni verilmedi.', allowed ? 'success' : 'warning');
-    return allowed;
-}
-
-async function displayBrowserNotification(message) {
-    if (!('Notification' in window) || Notification.permission !== 'granted') {
-        return;
-    }
-
-    const title = 'Caricep bildirimi';
-    const options = {
-        body: message,
-        icon: '/images/icon-192x192.png',
-        badge: '/images/icon-152x152.png',
-        tag: 'caricep-notification',
-        data: { url: '/Home/Index' }
-    };
-
-    if (caricepServiceWorkerRegistration?.showNotification) {
-        await caricepServiceWorkerRegistration.showNotification(title, options);
-        return;
-    }
-
-    new Notification(title, options);
 }
 
 function bindInstallButtons() {
@@ -131,35 +88,6 @@ function bindInstallButtons() {
             setInstallButtonsVisible(false);
         });
     });
-}
-
-function bindNotificationControls() {
-    document.querySelectorAll('[data-request-notifications]').forEach(button => {
-        if (button.dataset.notificationBound === 'true') {
-            return;
-        }
-
-        button.dataset.notificationBound = 'true';
-        button.addEventListener('click', requestCaricepNotifications);
-    });
-}
-
-function startRealtimeNotifications() {
-    if (!window.signalR) {
-        return;
-    }
-
-    const connection = new signalR.HubConnectionBuilder()
-        .withUrl('/notificationHub')
-        .withAutomaticReconnect()
-        .build();
-
-    connection.on('ReceiveNotification', message => {
-        showCaricepToast(message || 'Yeni bildiriminiz var.', 'info');
-        displayBrowserNotification(message || 'Yeni bildiriminiz var.');
-    });
-
-    connection.start().catch(() => { });
 }
 
 if ('serviceWorker' in navigator) {
@@ -206,84 +134,6 @@ window.addEventListener('appinstalled', () => {
     showCaricepToast('Caricep ana ekrana eklendi.', 'success');
 });
 
-window.CaricepCalc = (() => {
-    const whole = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
-    const oneDecimal = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
-    const twoDecimal = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-    const num = raw => {
-        let text = String(raw ?? '').trim().replace(/\s/g, '');
-        if (!text) {
-            return 0;
-        }
-
-        if (text.includes(',')) {
-            text = text.replace(/\./g, '').replace(',', '.');
-        } else if (/^\d{1,3}(\.\d{3})+$/.test(text)) {
-            text = text.replace(/\./g, '');
-        }
-
-        const value = parseFloat(text);
-        return Number.isFinite(value) ? value : 0;
-    };
-
-    const safe = value => Number.isFinite(value) ? value : 0;
-    const div = (a, b) => b ? a / b : 0;
-    const money = value => whole.format(Math.round(safe(value))) + ' TL';
-    const money2 = value => twoDecimal.format(safe(value)) + ' TL';
-    const number = (value, unit) => oneDecimal.format(safe(value)) + (unit ? ' ' + unit : '');
-    const pct = value => '%' + oneDecimal.format(safe(value));
-    const clamp = (value, min, max) => Math.min(max, Math.max(min, safe(value)));
-
-    const bind = (root, compute) => {
-        const element = typeof root === 'string' ? document.getElementById(root) : root;
-        if (!element) {
-            return;
-        }
-
-        const run = () => {
-            const values = {};
-            element.querySelectorAll('[data-k]').forEach(input => {
-                values[input.dataset.k] = num(input.value);
-            });
-
-            const output = compute(values, element.dataset) || {};
-            Object.entries(output).forEach(([key, value]) => {
-                element.querySelectorAll(`[data-o="${key}"]`).forEach(target => {
-                    if (target.dataset.css) {
-                        target.style.setProperty(target.dataset.css, value);
-                    } else if (target.dataset.state !== undefined) {
-                        target.classList.toggle('is-bad', value === 'bad');
-                        target.classList.toggle('is-good', value === 'good');
-                    } else {
-                        target.textContent = value;
-                    }
-                });
-            });
-        };
-
-        element.addEventListener('input', run);
-        run();
-    };
-
-    const dots = (container, total, on) => {
-        if (!container) {
-            return;
-        }
-
-        const count = Math.max(0, Math.round(total));
-        if (container.children.length !== count) {
-            container.innerHTML = '<span></span>'.repeat(count);
-        }
-
-        Array.from(container.children).forEach((dot, index) => {
-            dot.classList.toggle('is-off', index >= Math.round(on));
-        });
-    };
-
-    return { bind, num, div, money, money2, number, pct, clamp, dots };
-})();
-
 function openRequestedForm() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('yeni') !== '1') {
@@ -298,8 +148,6 @@ function openRequestedForm() {
 
 document.addEventListener('DOMContentLoaded', () => {
     bindInstallButtons();
-    bindNotificationControls();
-    startRealtimeNotifications();
     window.setTimeout(openRequestedForm, 60);
 
     const closeIosHelp = document.getElementById('closeIosInstallHelp');

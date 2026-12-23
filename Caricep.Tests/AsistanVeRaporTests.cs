@@ -56,3 +56,25 @@ public class AsistanVeRaporTests
         Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(PdfExporter.Build(table), 0, 4));
     }
 }
+
+public class AsistanTalimatTests
+{
+    [Fact]
+    public void Langflow_akisi_ve_dogrudan_baglanti_ayni_talimati_kullanir()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root!.FullName, "ksp1.sln")))
+        {
+            root = root.Parent;
+        }
+
+        string Read(params string[] path) => File.ReadAllText(Path.Combine(path.Prepend(root.FullName).ToArray()));
+        using var flow = System.Text.Json.JsonDocument.Parse(Read("langflow", "caricep-asistan.json"));
+        var prompt = flow.RootElement.GetProperty("data").GetProperty("nodes").EnumerateArray()
+            .Select(x => x.GetProperty("data"))
+            .Single(x => x.GetProperty("type").GetString() == "LanguageModelComponent")
+            .GetProperty("node").GetProperty("template").GetProperty("system_message").GetProperty("value").GetString()!;
+        static string Normal(string text) => text.Replace("\r\n", "\n").Trim();
+        Assert.Equal(Normal(Read("Caricep.Business", "Assistant", "talimat.txt")), Normal(prompt));
+    }
+}
