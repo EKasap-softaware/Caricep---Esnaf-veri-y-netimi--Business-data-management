@@ -11,6 +11,7 @@ namespace ksp1.Models.ApiResponses
         public int UserId { get; set; }
         public string Username { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
+        public string AccountTable { get; set; } = string.Empty;
     }
 
     public class MobileReadyProductResponse
@@ -222,5 +223,38 @@ namespace ksp1.Models.ApiResponses
         public string Username { get; set; } = string.Empty;
         public string Role { get; set; } = "User";
         public string? Password { get; set; }
+    }
+
+    public class MobileRegisterRequest
+    {
+        public string Username { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+        public string FullName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public string BusinessName { get; set; } = string.Empty;
+        public string TradeCode { get; set; } = string.Empty;
+    }
+
+    public class MobileRegisterResponse
+    {
+        /// <summary>true ise e-posta dogrulanana kadar giris yapilamaz.</summary>
+        public bool RequiresEmailVerification { get; set; }
+        /// <summary>Dogrulama gerekmiyorsa oturum acilmis kullanici.</summary>
+        public MobileSessionResponse? Session { get; set; }
+    }
+
+    public class MobileReminderResponse
+    {
+        public string Phone { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+        public string WhatsAppUrl { get; set; } = string.Empty;
+    }
+
+    public class MobileTradeResponse
+    {
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Tagline { get; set; } = string.Empty;
     }
 }

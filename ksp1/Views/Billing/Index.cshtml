@@ -1,0 +1,396 @@
+@using System.Globalization
+@using ksp1.Controllers
+@using ksp1.Services.Billing
+@using ksp1.Ui
+@model BillingPage
+@{
+    Layout = "_PublicLayout";
+    ViewData["TradeFromCookie"] = true;
+    ViewData["Title"] = "Paketler - Caricep";
+    ViewData["Description"] = "Caricep paketleri: Ücretsiz, Esnaf, İşletme ve Kurumsal. Küçük esnaftan çok şubeli işletmeye kadar. Kart istenmez, kayıtların hiçbir pakette silinmez.";
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    var isLoggedIn = User.Identity?.IsAuthenticated == true;
+    var usage = Model.Usage;
+    var effective = usage?.Effective;
+    var currentCode = effective != null && !effective.IsAdmin ? effective.Plan.Code : null;
+    var examples = TradeUi.PlanExamples(Model.Trade?.Code);
+    var next = effective == null ? null : Model.Plans.OrderBy(x => x.Rank).FirstOrDefault(x => x.Rank > effective.Plan.Rank);
+    var selectedPlan = next?.Code ?? currentCode ?? Model.Plans.FirstOrDefault(x => x.Highlighted)?.Code ?? Model.Plans.FirstOrDefault()?.Code;
+    var highlighted = Model.Plans.FirstOrDefault(x => x.Highlighted)?.Code;
+    var otherTrades = Model.Trades.Where(x => x.Code != Model.Trade?.Code).ToList();
+
+    string Count(int? value) => value == null ? "Sınırsız" : value.Value.ToString("N0", tr);
+    string Days(int? value) => value switch
+    {
+        null => "Tümü",
+        365 => "Son 1 yıl",
+        _ => $"Son {value} gün"
+    };
+    string Example(PlanDefinition plan) => plan.Rank >= 0 && plan.Rank < examples.Length ? examples[plan.Rank] : plan.Audience;
+    string Hl(PlanDefinition plan) => plan.Code == highlighted ? "is-hl" : "";
+    string PlanList(Func<PlanDefinition, string> value) => string.Join(", ", Model.Plans.Select(p => p.Name + " " + value(p)));
+}
+
+@section Meta {
+    <link rel="stylesheet" href="~/css/plans.css" asp-append-version="true" />
+}
+
+<section class="bill-head">
+    <div class="wrap">
+        <span class="status-pill @(Model.IsLive ? "live" : "")"><span class="d"></span> @Model.ProviderName</span>
+        <h1>Küçük esnaftan zincire, işine göre paket.</h1>
+        <p class="hero-sub">Ücretsiz başla. Büyüdükçe cari sınırı, dışa aktarma, WhatsApp hatırlatma ve işlem geçmişi açılır. Hiçbir pakette kaydın silinmez, kart istenmez.</p>
+    </div>
+</section>
+
+<section class="sec" style="padding-top:8px;">
+    <div class="wrap">
+        @if (TempData["OdemeMesaj"] != null)
+        {
+            <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i><span>@TempData["OdemeMesaj"]</span></div>
+        }
+
+        @if (usage != null && effective != null)
+        {
+            var meterTone = usage.AtLimit ? "is-full" : usage.NearLimit ? "is-warn" : "";
+            <div class="pl-current">
+                <div>
+                    <span class="pl-eyebrow">Şu anki paketin</span>
+                    <h2>@(effective.IsAdmin ? "Yönetici" : effective.Plan.Name)</h2>
+                    <p>
+                        @effective.SourceLabel@(effective.Since == null ? "" : " · " + effective.Since.Value.ToString("dd.MM.yyyy", tr) + " tarihinden beri").
+                        @if (!effective.IsAdmin && next != null)
+                        {
+                            <text>Bir üst paket: <b>@next.Name</b> (@next.Audience.ToLower(tr)).</text>
+                        }
+                    </p>
+                    <div class="pl-tags">
+                        @if (effective.IsLegacy && !effective.IsAdmin)
+                        {
+                            <span class="pl-tag is-ok" title="Limitler gelmeden önce kayıt olduğun için cari sınırın yok."><i class="fa-solid fa-award"></i>Kurucu esnaf: cari sınırı yok</span>
+                        }
+                        @foreach (var feature in Model.Features.Where(x => x.Ready))
+                        {
+                            if (effective.Has(feature.Key))
+                            {
+                                <span class="pl-tag"><i class="fa-solid fa-check"></i>@feature.Label</span>
+                            }
+                            else
+                            {
+                                <span class="pl-tag is-gray"><i class="fa-solid fa-lock"></i>@feature.Label</span>
+                            }
+                        }
+                        <span class="pl-tag is-gray"><i class="fa-solid fa-clock-rotate-left"></i>İşlem geçmişi: @Days(effective.AuditDays)</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="pl-meter-label"><span>Cari kullanımı</span><span><b>@usage.CariCount.ToString("N0", tr)</b> / @Count(usage.CariLimit)</span></div>
+                    <div class="pl-meter @meterTone"><span style="width:@(usage.CariLimit == null ? 100 : usage.Percent)%"></span></div>
+                    <div class="pl-meter-note">
+                        @if (usage.CariLimit == null)
+                        {
+                            <text>Cari açma sınırın yok.</text>
+                        }
+                        else if (usage.AtLimit)
+                        {
+                            <text>Sınıra geldin. Yeni cari için paketini yükselt; mevcut hesaplara yazmaya devam edebilirsin.</text>
+                        }
+                        else
+                        {
+                            <text>@((usage.CariLimit.Value - usage.CariCount).ToString("N0", tr)) cari daha açabilirsin.</text>
+                        }
+                    </div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+                        <a class="btn btn-ghost" href="/isletme/islem-gecmisi"><i class="fa-solid fa-clock-rotate-left"></i> İşlem geçmişi</a>
+                        <a class="btn btn-ghost" href="#karsilastir">Paketleri karşılaştır</a>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <form action="/abonelik" method="post" id="planForm">
+            @Html.AntiForgeryToken()
+            <div class="plans pl-4">
+                @foreach (var plan in Model.Plans)
+                {
+                    var on = plan.Code == selectedPlan;
+                    var isCurrent = plan.Code == currentCode;
+                    <label class="plan @(on ? "on" : "")">
+                        <input type="radio" name="planCode" value="@plan.Code" @(on ? "checked" : "") />
+                        <span class="tick"><i class="fa-solid fa-check"></i></span>
+                        @if (isCurrent)
+                        {
+                            <span class="badge pl-current-badge">Şu anki paketin</span>
+                        }
+                        else if (Model.IsLive || plan.Amount == 0)
+                        {
+                            <span class="badge">Şimdi açık</span>
+                        }
+                        else
+                        {
+                            <span class="badge" style="background:#f4f4f6;color:var(--muted);">Yönetici onayıyla açılır</span>
+                        }
+                        <h3>@plan.Name</h3>
+                        <div class="pl-audience"><i class="fa-solid fa-store"></i>@plan.Audience</div>
+                        <div class="price">@plan.PriceLabel <small>/ @plan.Period</small></div>
+                        <p class="sum">@plan.Summary</p>
+                        <div class="pl-example"><b>Örnek:</b> @Example(plan)</div>
+                        <ul>
+                            @foreach (var point in plan.Points)
+                            {
+                                <li><i class="fa-solid fa-check"></i><span>@point</span></li>
+                            }
+                        </ul>
+                    </label>
+                }
+            </div>
+
+            <div class="panel" style="margin-top:18px;">
+                <div class="field">
+                    <label for="note">İstersen kısa bir not bırak</label>
+                    <textarea id="note" name="note" maxlength="400" rows="3" placeholder="Örn. iki şubem ve üç çalışanım var, İşletme paketini konuşalım."></textarea>
+                </div>
+                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:16px;">
+                    @if (isLoggedIn)
+                    {
+                        <button type="submit" class="btn btn-primary btn-lg">Talebi gönder <i class="fa-solid fa-arrow-right"></i></button>
+                        <a class="btn btn-ghost btn-lg" href="/Home/Index">Panele dön</a>
+                    }
+                    else
+                    {
+                        <a class="btn btn-primary btn-lg" href="/kayit">Önce hesap aç</a>
+                        <a class="btn btn-ghost btn-lg" href="/giris?returnUrl=%2Fabonelik">Giriş yap</a>
+                    }
+                    <span class="muted" style="font-size:.9rem;">Ücretli paket talebin yönetici onayıyla açılır. Canlı tahsilat: <b style="color:var(--ink);">@(Model.IsLive ? "açık" : "kapalı, kart çekilmez")</b></span>
+                </div>
+            </div>
+        </form>
+
+        @if (Model.Requests.Count > 0)
+        {
+            <section class="panel" style="margin-top:18px;">
+                <h3>Son taleplerin</h3>
+                @foreach (var item in Model.Requests)
+                {
+                    <div class="hist-row">
+                        <span><b>@item.PlanName</b> · @(item.Amount <= 0 ? "Ücretsiz" : item.Amount.ToString("N0", tr) + " TL")</span>
+                        <span>@SubscriptionStatuses.Label(item.Status) · @item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</span>
+                    </div>
+                }
+            </section>
+        }
+
+        <section class="pl-section" id="karsilastir">
+            <div class="pl-section-head">
+                <div>
+                    <span class="pl-eyebrow">Karşılaştırma</span>
+                    <h2>Hangi pakette ne var?</h2>
+                    <p>Limitler yeni kayıt açmayı sınırlar; mevcut hesapların, bakiyelerin ve geçmişin hiçbir pakette silinmez.</p>
+                </div>
+            </div>
+            <div class="pl-compare-wrap">
+                <table class="pl-compare">
+                    <thead>
+                        <tr>
+                            <th>Özellik</th>
+                            @foreach (var plan in Model.Plans)
+                            {
+                                <th class="@Hl(plan)">@plan.Name<small>@plan.PriceLabel / @plan.Period</small></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="pl-group"><td colspan="@(Model.Plans.Count + 1)">Kimin için</td></tr>
+                        <tr>
+                            <td><span class="pl-row-title">Uygun işletme</span></td>
+                            @foreach (var plan in Model.Plans)
+                            {
+                                <td class="@Hl(plan)">@plan.Audience</td>
+                            }
+                        </tr>
+
+                        <tr class="pl-group"><td colspan="@(Model.Plans.Count + 1)">Limitler</td></tr>
+                        <tr>
+                            <td><span class="pl-row-title">Cari hesap sayısı</span><span class="pl-row-desc">Müşteri, firma ve tedarikçi toplamı</span></td>
+                            @foreach (var plan in Model.Plans)
+                            {
+                                <td class="@Hl(plan)"><b>@Count(plan.MaxCari)</b></td>
+                            }
+                        </tr>
+                        <tr>
+                            <td><span class="pl-row-title">İşlem geçmişi</span><span class="pl-row-desc">Kim neyi ne zaman ekledi, sildi</span></td>
+                            @foreach (var plan in Model.Plans)
+                            {
+                                <td class="@Hl(plan)">@Days(plan.AuditDays)</td>
+                            }
+                        </tr>
+                        <tr>
+                            <td><span class="pl-row-title">Kullanıcı <span class="pl-soon">Hazırlanıyor</span></span><span class="pl-row-desc">Çalışan ve kasiyer hesapları</span></td>
+                            @foreach (var plan in Model.Plans)
+                            {
+                                <td class="@Hl(plan)">@plan.MaxUsers</td>
+                            }
+                        </tr>
+                        <tr>
+                            <td><span class="pl-row-title">Şube / dükkan <span class="pl-soon">Hazırlanıyor</span></span></td>
+                            @foreach (var plan in Model.Plans)
+                            {
+                                <td class="@Hl(plan)">@Count(plan.MaxBranches)</td>
+                            }
+                        </tr>
+
+                        <tr class="pl-group"><td colspan="@(Model.Plans.Count + 1)">Her pakette</td></tr>
+                        @foreach (var baseline in new[] { "Cari defteri, veresiye ve tahsilat", "Gider, ödeme takvimi, rapor ekranı", "Ekstre yazdırma", "Mobil uygulama" })
+                        {
+                            <tr>
+                                <td><span class="pl-row-title">@baseline</span></td>
+                                @foreach (var plan in Model.Plans)
+                                {
+                                    <td class="@Hl(plan)"><i class="fa-solid fa-check pl-yes"></i></td>
+                                }
+                            </tr>
+                        }
+
+                        <tr class="pl-group"><td colspan="@(Model.Plans.Count + 1)">Özellikler</td></tr>
+                        @foreach (var feature in Model.Features)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="pl-row-title">
+                                        @feature.Label
+                                        @if (!feature.Ready)
+                                        {
+                                            <span class="pl-soon">Hazırlanıyor</span>
+                                        }
+                                    </span>
+                                    <span class="pl-row-desc">@feature.Description</span>
+                                </td>
+                                @foreach (var plan in Model.Plans)
+                                {
+                                    <td class="@Hl(plan)">
+                                        @if (plan.Has(feature.Key))
+                                        {
+                                            <i class="fa-solid fa-check pl-yes" aria-label="Var"></i>
+                                        }
+                                        else
+                                        {
+                                            <i class="fa-solid fa-minus pl-no" aria-label="Yok"></i>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                        <tr>
+                            <td><span class="pl-row-title">Destek</span></td>
+                            @foreach (var plan in Model.Plans)
+                            {
+                                <td class="@Hl(plan)">@plan.Support</td>
+                            }
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="pl-section">
+            <div class="pl-section-head">
+                <div>
+                    <span class="pl-eyebrow">Açık konuşalım</span>
+                    <h2>Paket tanımlanınca ne değişir?</h2>
+                    <p>Yönetici paketini onayladığı an aşağıdakiler hesabında açılır. Paket iptal edilirse Ücretsiz seviyeye dönersin, kayıtların yerinde kalır.</p>
+                </div>
+            </div>
+            <div class="pl-change">
+                <div class="pl-change-item">
+                    <i class="fa-solid fa-address-book"></i>
+                    <strong>Cari sınırı</strong>
+                    <span>@PlanList(p => Count(p.MaxCari).ToLower(tr)) cari. Sınıra gelince yalnızca yeni cari açılmaz; mevcut hesaplara yazmaya devam edersin.</span>
+                </div>
+                <div class="pl-change-item">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <strong>Excel'e dışa aktarma</strong>
+                    <span>Esnaf ve üstünde cari listesi ve aylık hareketler CSV olarak iner; muhasebecine doğrudan gönderebilirsin.</span>
+                </div>
+                <div class="pl-change-item">
+                    <i class="fa-brands fa-whatsapp"></i>
+                    <strong>WhatsApp hatırlatma</strong>
+                    <span>Esnaf ve üstünde borcu olan müşteriye, bakiyesi yazılı hazır mesajı tek tıkla gönderirsin.</span>
+                </div>
+                <div class="pl-change-item">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <strong>İşlem geçmişi</strong>
+                    <span>@PlanList(p => Days(p.AuditDays).ToLower(tr)) görünür.</span>
+                </div>
+                <div class="pl-change-item">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <strong>Değişmeyenler</strong>
+                    <span>Defterin, bakiyeler, ödeme takvimi, raporlar ve mobil uygulama her pakette açık. Pakete göre hiçbir cari veya hareket silinmez ya da gizlenmez.</span>
+                </div>
+                <div class="pl-change-item">
+                    <i class="fa-solid fa-award"></i>
+                    <strong>Kurucu esnaf</strong>
+                    <span>Paket limitleri gelmeden önce kayıt olan esnafın cari sınırı yoktur; bugün nasıl çalışıyorsa öyle devam eder.</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="pl-section">
+            <div class="pl-section-head">
+                <div>
+                    <span class="pl-eyebrow">Defter adları</span>
+                    <h2>@(Model.Trade == null ? "Her bölümde üç defter, sade adlarla" : Model.Trade.Name + " defterlerin ne anlama geliyor?")</h2>
+                    <p>Caricep her esnafa kendi dilinde üç defter açar: veresiye müşteriler, toplu alan firmalar ve mal aldığın tedarikçiler.</p>
+                </div>
+            </div>
+            <div class="pl-terms">
+                @foreach (var item in Model.Trade == null ? Model.Trades : new[] { Model.Trade })
+                {
+                    @TermCard(item)
+                }
+            </div>
+            @if (Model.Trade != null && otherTrades.Count > 0)
+            {
+                <details style="margin-top:14px;">
+                    <summary class="muted" style="cursor:pointer; font-weight:600;">Diğer bölümlerdeki defter adları</summary>
+                    <div class="pl-terms" style="margin-top:14px;">
+                        @foreach (var item in otherTrades)
+                        {
+                            @TermCard(item)
+                        }
+                    </div>
+                </details>
+            }
+        </section>
+    </div>
+</section>
+
+@functions {
+    private Microsoft.AspNetCore.Html.IHtmlContent TermCard(ksp1.Services.Trades.ITradeProfile trade)
+    {
+        var nav = TradeUi.Nav(trade.Code);
+        var hints = TradeUi.GroupHints(trade.Code);
+        var html = new Microsoft.AspNetCore.Html.HtmlContentBuilder();
+        html.AppendHtml($"<div class=\"pl-term-card\" style=\"--tr:{trade.Accent};--trs:{trade.Soft}\">");
+        html.AppendHtml($"<h3><i class=\"fa-solid {trade.Icon}\"></i>");
+        html.Append(trade.Name);
+        html.AppendHtml("</h3>");
+        for (var i = 0; i < 3; i++)
+        {
+            html.AppendHtml($"<div class=\"pl-term\"><i class=\"fa-solid {nav.GroupIcons[i]}\"></i><div><b>");
+            html.Append(nav.GroupLabels[i]);
+            html.AppendHtml("</b><span>");
+            html.Append(hints[i]);
+            html.AppendHtml("</span></div></div>");
+        }
+        html.AppendHtml("</div>");
+        return html;
+    }
+}
+
+@section Scripts {
+    <script>
+        document.querySelectorAll(".plan input").forEach(r => r.addEventListener("change", () => {
+            document.querySelectorAll(".plan").forEach(p => p.classList.toggle("on", p.contains(r) && r.checked));
+        }));
+    </script>
+}

@@ -1,0 +1,335 @@
+@using System.Globalization
+@using ksp1.Controllers
+@using ksp1.Services.Billing
+@model AdminBillingPage
+@{
+    ViewData["Title"] = "Abonelikler";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var tr = new CultureInfo("tr-TR");
+    var back = Context.Request.Path + Context.Request.QueryString;
+    var mesaj = TempData["AdminBillingMesaj"] as string;
+    var hata = TempData["AdminBillingHata"] as string;
+
+    string Money(decimal value) => value <= 0 ? "Ücretsiz" : value.ToString("N0", tr) + " TL";
+
+    string FilterUrl(string? durum = null, string? paket = null)
+    {
+        var parts = new List<string>();
+        var s = durum ?? Model.Status;
+        var p = paket ?? Model.Plan;
+        if (!string.IsNullOrWhiteSpace(s) && s != "*") parts.Add("durum=" + Uri.EscapeDataString(s));
+        if (!string.IsNullOrWhiteSpace(p) && p != "*") parts.Add("paket=" + Uri.EscapeDataString(p));
+        if (!string.IsNullOrWhiteSpace(Model.Query)) parts.Add("q=" + Uri.EscapeDataString(Model.Query));
+        return "/yonetim/abonelikler" + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
+    }
+
+    bool IsStatus(string? value) => string.Equals(Model.Status ?? "", value ?? "", StringComparison.OrdinalIgnoreCase);
+    bool IsPlan(string? value) => string.Equals(Model.Plan ?? "", value ?? "", StringComparison.OrdinalIgnoreCase);
+    var hasFilter = !string.IsNullOrWhiteSpace(Model.Status) || !string.IsNullOrWhiteSpace(Model.Plan) || !string.IsNullOrWhiteSpace(Model.Query);
+}
+
+<style>
+    .adm { font-family: Inter, system-ui, sans-serif; color: #1f2430; }
+    .adm h1, .adm h2, .adm .adm-num { font-family: Outfit, Inter, sans-serif; }
+    .adm-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; }
+    .adm-eyebrow { font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--t-accent, #4f46e5); }
+    .adm-head h1 { font-size: 1.65rem; font-weight: 700; margin: 4px 0 2px; }
+    .adm-head p { color: #6b7080; margin: 0; }
+    .adm-card { background: #fff; border: 1px solid #ececf0; border-radius: 16px; }
+    .adm-btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; padding: 9px 16px; font-weight: 600; font-size: .9rem; border: 1px solid transparent; text-decoration: none; cursor: pointer; }
+    .adm-btn-accent { background: var(--t-accent, #4f46e5); color: #fff; }
+    .adm-btn-accent:hover { color: #fff; filter: brightness(.95); }
+    .adm-btn-ghost { background: #fff; color: #1f2430; border-color: #ececf0; }
+    .adm-btn-ghost:hover { background: #f7f7f8; color: #1f2430; }
+    .adm-btn-sm { padding: 5px 10px; font-size: .8rem; border-radius: 10px; }
+    .adm-btn-ok { background: #ecfdf3; color: #067647; border-color: #abefc6; }
+    .adm-btn-ok:hover { background: #d1fadf; }
+    .adm-btn-bad { background: #fff; color: #b42318; border-color: #fecdca; }
+    .adm-btn-bad:hover { background: #fef3f2; }
+    .adm-btn-muted { background: #fff; color: #475467; border-color: #ececf0; }
+    .adm-btn-muted:hover { background: #f7f7f8; }
+    .adm-note { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; margin-bottom: 16px; background: var(--t-soft, #eef2ff); border: 1px solid #e0e3f5; border-radius: 16px; }
+    .adm-note i { color: var(--t-accent, #4f46e5); font-size: 1.1rem; margin-top: 2px; }
+    .adm-note strong { display: block; margin-bottom: 2px; }
+    .adm-note span { color: #475467; font-size: .9rem; }
+    .adm-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .adm-plan { padding: 16px 18px; text-decoration: none; color: inherit; display: block; }
+    .adm-plan:hover { border-color: var(--t-accent, #4f46e5); color: inherit; }
+    .adm-plan.is-on { border-color: var(--t-accent, #4f46e5); box-shadow: 0 0 0 3px var(--t-soft, #eef2ff); }
+    .adm-plan small, .adm-sub { color: #6b7080; font-size: .8rem; }
+    .adm-num { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+    .adm-plan-meta { display: flex; gap: 12px; margin-top: 8px; font-size: .8rem; color: #475467; }
+    .adm-plan-meta b { font-weight: 700; }
+    .adm-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .adm-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid #ececf0; background: #fff; color: #1f2430; font-size: .85rem; font-weight: 500; text-decoration: none; }
+    .adm-chip:hover { color: #1f2430; border-color: var(--t-accent, #4f46e5); }
+    .adm-chip.is-on { background: var(--t-soft, #eef2ff); border-color: var(--t-accent, #4f46e5); }
+    .adm-chip .adm-count { color: #6b7080; font-size: .78rem; }
+    .adm-filter { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(150px, 1fr)) auto; gap: 10px; padding: 14px; margin-bottom: 16px; }
+    .adm-filter .form-control, .adm-filter .form-select { border-radius: 12px; border-color: #ececf0; font-size: .9rem; }
+    @@media (max-width: 900px) { .adm-filter { grid-template-columns: 1fr 1fr; } }
+    .adm-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: .9rem; }
+    .adm-table th { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: #6b7080; font-weight: 600; background: #fafafb; padding: 12px 14px; border-bottom: 1px solid #ececf0; white-space: nowrap; }
+    .adm-table th:first-child { border-top-left-radius: 16px; }
+    .adm-table th:last-child { border-top-right-radius: 16px; }
+    .adm-table td { padding: 12px 14px; border-bottom: 1px solid #f1f1f4; vertical-align: middle; }
+    .adm-table tr:last-child td { border-bottom: 0; }
+    .adm-dot { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; background: #fff; color: var(--tr, #6b7080); font-size: .75rem; flex: none; }
+    .adm-trade { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border-radius: 999px; background: var(--trs, #f1f1f4); color: var(--tr, #6b7080); font-weight: 600; font-size: .75rem; white-space: nowrap; }
+    .adm-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+    .adm-badge.ok { background: #ecfdf3; color: #067647; }
+    .adm-badge.warn { background: #fffaeb; color: #b54708; }
+    .adm-badge.bad { background: #fef3f2; color: #b42318; }
+    .adm-badge.info { background: #eff8ff; color: #175cd3; }
+    .adm-badge.muted { background: #f2f4f7; color: #475467; }
+    .adm-row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+    .adm-row-actions form { margin: 0; }
+    .adm-alert { border-radius: 14px; padding: 12px 16px; margin-bottom: 14px; font-size: .9rem; display: flex; gap: 10px; align-items: flex-start; }
+    .adm-alert.ok { background: #ecfdf3; color: #067647; border: 1px solid #abefc6; }
+    .adm-alert.bad { background: #fef3f2; color: #b42318; border: 1px solid #fecdca; }
+    .adm-empty { text-align: center; padding: 48px 16px; color: #6b7080; }
+    .adm-empty i { font-size: 1.8rem; margin-bottom: 10px; color: #c0c4cf; }
+    .adm-grant { padding: 20px; scroll-margin-top: 90px; }
+    .adm-grant .form-control, .adm-grant .form-select { border-radius: 12px; }
+    .adm-note-cell { max-width: 240px; color: #6b7080; font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+
+<div class="adm">
+    <div class="adm-head page-head">
+        <div>
+            <div class="adm-eyebrow">Yönetim</div>
+            <h1>Abonelikler</h1>
+            <p>Esnafların paket taleplerini onayla, reddet, iptal et ya da elle paket tanımla.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="adm-btn adm-btn-ghost" href="/Users/Index"><i class="fa-solid fa-users"></i>Esnaflar</a>
+            <a class="adm-btn adm-btn-accent btn-accent" href="#tanimla"><i class="fa-solid fa-plus"></i>Paket tanımla</a>
+        </div>
+    </div>
+
+    @if (!Model.IsLive)
+    {
+        <div class="adm-note">
+            <i class="fa-solid fa-building-columns"></i>
+            <div>
+                <strong>Ödeme tahsilatı banka anlaşmasından sonra açılacak</strong>
+                <span>Şu an kart çekilmiyor (@Model.ProviderName). Onaylamak ya da elle tanımlamak paketi esnafa verir ve kayda geçirir; ücret alınmaz. Banka bağlantısı açılınca onaylı ücretli paketler için tahsilat başlatılır.</span>
+            </div>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(mesaj))
+    {
+        <div class="adm-alert ok"><i class="fa-solid fa-circle-check mt-1"></i><div>@mesaj</div></div>
+    }
+    @if (!string.IsNullOrWhiteSpace(hata))
+    {
+        <div class="adm-alert bad"><i class="fa-solid fa-circle-exclamation mt-1"></i><div>@hata</div></div>
+    }
+
+    <div class="adm-plans">
+        @foreach (var summary in Model.PlanSummaries)
+        {
+            <a class="adm-card adm-plan @(IsPlan(summary.Plan.Code) ? "is-on" : "")" href="@FilterUrl(paket: IsPlan(summary.Plan.Code) ? "*" : summary.Plan.Code)">
+                <small>@summary.Plan.Name · @summary.Plan.PriceLabel / @summary.Plan.Period</small>
+                <div class="adm-num">@summary.Total <span class="adm-sub fw-normal">talep</span></div>
+                <div class="adm-sub">@AdminBillingController.PlanSummary(Model.Catalog.FirstOrDefault(x => x.Code == summary.Plan.Code))</div>
+                <div class="adm-plan-meta">
+                    <span><b style="color:#067647">@summary.Approved</b> onaylı</span>
+                    <span><b style="color:#b54708">@summary.Pending</b> bekleyen</span>
+                </div>
+            </a>
+        }
+        <div class="adm-card adm-plan">
+            <small>Onaylı paketlerin aylık tutarı</small>
+            <div class="adm-num">@Model.ApprovedMonthlyAmount.ToString("N0", tr) TL</div>
+            <div class="adm-plan-meta"><span>@(Model.IsLive ? "Tahsilat açık" : "Banka açılınca tahsil edilecek")</span></div>
+        </div>
+    </div>
+
+    <div class="adm-chips">
+        <a class="adm-chip @(string.IsNullOrWhiteSpace(Model.Status) ? "is-on" : "")" href="@FilterUrl(durum: "*")">Tümü <span class="adm-count">@Model.Total</span></a>
+        <a class="adm-chip @(IsStatus("bekleyen") ? "is-on" : "")" href="@FilterUrl(durum: "bekleyen")">Bekleyenler <span class="adm-count">@Model.PendingCount</span></a>
+        @foreach (var status in SubscriptionStatuses.All)
+        {
+            <a class="adm-chip @(IsStatus(status) ? "is-on" : "")" href="@FilterUrl(durum: status)">
+                <span class="adm-badge @SubscriptionStatuses.Tone(status) p-0 px-1">&nbsp;</span>@SubscriptionStatuses.Label(status) <span class="adm-count">@Model.StatusCounts[status]</span>
+            </a>
+        }
+    </div>
+
+    <form class="adm-card adm-filter" method="get" action="/yonetim/abonelikler">
+        <input class="form-control" type="search" name="q" value="@Model.Query" placeholder="İşletme, kullanıcı adı, e-posta veya not ara" />
+        <select class="form-select" name="paket">
+            <option value="">Tüm paketler</option>
+            @foreach (var plan in Model.Plans)
+            {
+                <option value="@plan.Code" selected="@IsPlan(plan.Code)">@plan.Name</option>
+            }
+        </select>
+        <select class="form-select" name="durum">
+            <option value="">Tüm durumlar</option>
+            <option value="bekleyen" selected="@IsStatus("bekleyen")">Bekleyenler</option>
+            @foreach (var status in SubscriptionStatuses.All)
+            {
+                <option value="@status" selected="@IsStatus(status)">@SubscriptionStatuses.Label(status)</option>
+            }
+        </select>
+        <div class="d-flex gap-2">
+            <button class="adm-btn adm-btn-accent btn-accent" type="submit"><i class="fa-solid fa-magnifying-glass"></i>Filtrele</button>
+            @if (hasFilter)
+            {
+                <a class="adm-btn adm-btn-ghost" href="/yonetim/abonelikler" title="Filtreleri temizle"><i class="fa-solid fa-xmark"></i></a>
+            }
+        </div>
+    </form>
+
+    <div class="adm-card app-card mb-4">
+        <div class="table-responsive">
+            <table class="adm-table app-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Esnaf</th>
+                        <th>Paket</th>
+                        <th>Tutar</th>
+                        <th>Durum</th>
+                        <th>Tarih</th>
+                        <th>Not</th>
+                        <th class="text-end">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8">
+                                <div class="adm-empty">
+                                    <div><i class="fa-solid fa-receipt"></i></div>
+                                    <strong class="d-block text-dark">@(hasFilter ? "Bu filtreye uyan talep yok" : "Henüz abonelik talebi yok")</strong>
+                                    <span>@(hasFilter ? "Filtreleri değiştir ya da temizle." : "Esnaflar /abonelik sayfasından paket seçince burada görünür.")</span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var row in Model.Rows)
+                    {
+                        var r = row.Request;
+                        var u = row.User;
+                        var isApproved = string.Equals(r.Status, SubscriptionStatuses.Onaylandi, StringComparison.OrdinalIgnoreCase);
+                        var isPending = SubscriptionStatuses.IsPending(r.Status);
+                        var isClosed = SubscriptionStatuses.IsClosed(r.Status);
+                        <tr>
+                            <td class="adm-sub">@r.Id</td>
+                            <td>
+                                @if (u == null)
+                                {
+                                    <span class="adm-badge muted">Silinmiş hesap #@r.UserId</span>
+                                }
+                                else
+                                {
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <span class="fw-semibold">@u.DisplayName</span>
+                                        @if (u.Trade != null)
+                                        {
+                                            <span class="adm-trade app-badge" style="--tr:@u.Trade.Accent;--trs:@u.Trade.Soft"><span class="adm-dot"><i class="fa-solid @u.Trade.Icon"></i></span>@u.Trade.Name</span>
+                                        }
+                                    </div>
+                                    <div class="adm-sub">@@@u.Username · @u.Email@(u.IsActive ? "" : " · pasif")</div>
+                                }
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@r.PlanName</div>
+                                <div class="adm-sub">@r.PlanCode</div>
+                            </td>
+                            <td class="text-nowrap">@Money(r.Amount)</td>
+                            <td><span class="adm-badge @SubscriptionStatuses.Tone(r.Status)">@SubscriptionStatuses.Label(r.Status)</span></td>
+                            <td class="text-nowrap">
+                                <div>@r.CreatedAt.ToString("dd.MM.yyyy")</div>
+                                <div class="adm-sub">@r.CreatedAt.ToString("HH:mm")</div>
+                            </td>
+                            <td><div class="adm-note-cell" title="@r.Note">@(string.IsNullOrWhiteSpace(r.Note) ? "-" : r.Note)</div></td>
+                            <td>
+                                <div class="adm-row-actions">
+                                    @if (!isApproved)
+                                    {
+                                        <form method="post" asp-controller="AdminBilling" asp-action="Approve" asp-route-id="@r.Id" onsubmit="return confirm('#@r.Id onaylansın mı? Aynı esnafın önceki onaylı paketi iptal edilir. Kart çekilmez.')">
+                                            <input type="hidden" name="back" value="@back" />
+                                            <button class="adm-btn adm-btn-sm adm-btn-ok" type="submit"><i class="fa-solid fa-check"></i>Onayla</button>
+                                        </form>
+                                    }
+                                    @if (isPending)
+                                    {
+                                        <form method="post" asp-controller="AdminBilling" asp-action="Reject" asp-route-id="@r.Id" onsubmit="return confirm('#@r.Id reddedilsin mi?')">
+                                            <input type="hidden" name="back" value="@back" />
+                                            <button class="adm-btn adm-btn-sm adm-btn-bad" type="submit"><i class="fa-solid fa-xmark"></i>Reddet</button>
+                                        </form>
+                                    }
+                                    @if (!isClosed)
+                                    {
+                                        <form method="post" asp-controller="AdminBilling" asp-action="Cancel" asp-route-id="@r.Id" onsubmit="return confirm('#@r.Id iptal edilsin mi?')">
+                                            <input type="hidden" name="back" value="@back" />
+                                            <button class="adm-btn adm-btn-sm adm-btn-muted" type="submit"><i class="fa-solid fa-ban"></i>İptal</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="adm-card app-card adm-grant" id="tanimla">
+        <h2 class="h5 fw-bold mb-1">Elle paket tanımla</h2>
+        <p class="adm-sub mb-3">Seçtiğin esnafa paketi onaylı olarak tanımlar ve limitleri hemen açılır. Esnafın önceki onaylı paketi iptal edilir, hiçbir kayıt silinmez ve kart çekilmez. Paketi iptal edersen esnaf Ücretsiz seviyeye döner; "kurucu" esnafın cari sınırı her durumda yoktur.</p>
+        @if (Model.Users.Count == 0)
+        {
+            <div class="adm-sub">Paket tanımlanacak esnaf hesabı yok.</div>
+        }
+        else
+        {
+            <form method="post" asp-controller="AdminBilling" asp-action="Grant" class="row g-3 align-items-end">
+                <input type="hidden" name="back" value="/yonetim/abonelikler" />
+                <div class="col-lg-5">
+                    <label class="form-label">Esnaf</label>
+                    <select class="form-select" name="userId" required>
+                        <option value="">Esnaf seç</option>
+                        @foreach (var u in Model.Users)
+                        {
+                            <option value="@u.Id" selected="@(Model.PreselectUserId == u.Id)">@u.DisplayName (@u.Username@(u.Trade == null ? "" : ", " + u.Trade.Name)) · şu an: @(u.CurrentPlan?.Name ?? "Ücretsiz")@(u.LegacyPlanAccess ? ", kurucu" : "")</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-lg-3">
+                    <label class="form-label">Paket</label>
+                    <select class="form-select" name="planCode" required>
+                        @foreach (var plan in Model.Plans)
+                        {
+                            <option value="@plan.Code" selected="@(string.Equals(Model.PreselectPlanCode, plan.Code, StringComparison.OrdinalIgnoreCase))">@plan.Name · @plan.PriceLabel</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-lg-4">
+                    <label class="form-label">Not (isteğe bağlı)</label>
+                    <input class="form-control" name="note" maxlength="300" placeholder="Örn. telefonla anlaşıldı" />
+                </div>
+                <div class="col-12">
+                    <div class="adm-plans mb-0">
+                        @foreach (var def in Model.Catalog)
+                        {
+                            <div class="adm-card adm-plan">
+                                <small>@def.Name · @def.Audience</small>
+                                <div class="adm-sub mt-1">@AdminBillingController.PlanSummary(def)</div>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="col-12">
+                    <button class="adm-btn adm-btn-accent btn-accent" type="submit"><i class="fa-solid fa-circle-check"></i>Paketi tanımla</button>
+                </div>
+            </form>
+        }
+    </div>
+</div>

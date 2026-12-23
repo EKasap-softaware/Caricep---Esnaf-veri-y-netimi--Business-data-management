@@ -1,18 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="Caricep tanıtım görseli">
-  <rect width="1200" height="630" fill="#f8faf9"/>
-  <rect x="64" y="64" width="1072" height="502" rx="36" fill="#10201f"/>
-  <circle cx="1030" cy="160" r="82" fill="#0f766e"/>
-  <circle cx="960" cy="454" r="130" fill="#f59e0b" opacity=".85"/>
-  <rect x="116" y="118" width="112" height="112" rx="26" fill="#0f766e"/>
-  <path d="M146 148c0-11 9-20 20-20h28c11 0 20 9 20 20v52c0 11-9 20-20 20h-28c-11 0-20-9-20-20v-52Z" fill="#f8faf9"/>
-  <path d="M164 156h32v12h-32v-12Zm0 24h32v10h-32v-10Z" fill="#10201f"/>
-  <text x="116" y="318" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="94" font-weight="800">Caricep</text>
-  <text x="120" y="388" fill="#b8d5d1" font-family="Segoe UI, Arial, sans-serif" font-size="38" font-weight="500">Cari takip, tahsilat ve ödeme takvimi cepte.</text>
-  <rect x="120" y="438" width="184" height="58" rx="10" fill="#f59e0b"/>
-  <text x="154" y="477" fill="#10201f" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800">Ücretsiz Dene</text>
-  <rect x="742" y="128" width="260" height="384" rx="34" fill="#f8faf9"/>
-  <rect x="770" y="166" width="204" height="92" rx="18" fill="#0f766e"/>
-  <rect x="770" y="282" width="204" height="46" rx="12" fill="#e8f5f3"/>
-  <rect x="770" y="346" width="204" height="46" rx="12" fill="#e8f5f3"/>
-  <rect x="770" y="410" width="142" height="46" rx="12" fill="#fef3c7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="Caricep">
+  <rect width="1200" height="630" fill="#10231F"/>
+  <rect x="78" y="168" width="150" height="150" rx="36" fill="#16332E"/>
+  <path d="M176 206c-8-6-18-9-28-9-24 0-44 19-44 43s20 43 44 43c10 0 20-3 28-9" fill="none" stroke="#2DD4BF" stroke-width="12" stroke-linecap="round"/>
+  <path d="M166 226h30M166 243h38M166 260h22" stroke="#F5B942" stroke-width="7" stroke-linecap="round"/>
+  <text x="260" y="250" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="86" font-weight="800">Caricep</text>
+  <text x="264" y="318" fill="#b7e7df" font-family="Segoe UI, Arial, sans-serif" font-size="34">Pastane, kasap, market, manav ve lokanta.</text>
+  <text x="264" y="390" fill="#F5B942" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700">Beş esnaf, ayrı hesap, tek panel.</text>
 </svg>

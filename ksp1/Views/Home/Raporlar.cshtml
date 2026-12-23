@@ -1,77 +1,98 @@
 @model ksp1.Models.ViewModels.RaporlarViewModel
+@using ksp1.Services.Billing
+@inject IPlanResolver PlanResolver
 @{
     ViewData["Title"] = "Raporlar";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    string Tutar(decimal value) => value == 0 ? "-" : ksp1.Ui.TradeUi.Money(value);
+    var canExport = (await PlanResolver.ResolveAsync(User)).Has(PlanFeatures.ReportExport);
 }
 
-<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+<div class="page-hero d-flex justify-content-between align-items-center gap-3 mb-4 p-4">
     <div>
-        <div class="small text-uppercase text-muted fw-bold mb-2">Raporlama</div>
-        <h3 class="fw-bold mb-1">Kategori Raporlari</h3>
-        <small class="text-muted">Carileri kategori bazinda borc, alacak ve bakiye olarak izleyin.</small>
+        <div class="page-eyebrow mb-2">Raporlama</div>
+        <h3 class="mb-1">Raporlar</h3>
+        <small class="text-muted">Cari gruplarınızı borç, alacak, bakiye ve dönem hareketleriyle birlikte görün.</small>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a href="/Home/Index" class="btn btn-outline-dark rounded-pill px-3">Genel Bakis</a>
-        <a href="/Home/OdemeTakvimi" class="btn btn-dark rounded-pill px-3">Odeme Takvimi</a>
+    <div class="action-pills">
+        @if (canExport)
+        {
+            <div class="dropdown">
+                <button class="btn btn-accent dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-file-arrow-down me-2"></i>Excel veya PDF al</button>
+                <ul class="dropdown-menu dropdown-menu-end app-menu">
+                    <li><a class="dropdown-item" href="/isletme/cariler.xlsx"><i class="fas fa-file-excel"></i>Cariler, Excel</a></li>
+                    <li><a class="dropdown-item" href="/isletme/hareketler.xlsx"><i class="fas fa-file-excel"></i>Bu ayın hareketleri, Excel</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="/isletme/cariler.pdf" data-pdf-paylas><i class="fas fa-share-nodes"></i>Cariler, PDF paylaş</a></li>
+                    <li><a class="dropdown-item" href="/isletme/hareketler.pdf" data-pdf-paylas><i class="fas fa-share-nodes"></i>Bu ayın hareketleri, PDF paylaş</a></li>
+                </ul>
+            </div>
+        }
+        else
+        {
+            <a href="@PlanLinks.Compare" class="btn btn-outline-secondary"><i class="fas fa-lock me-2"></i>Excel veya PDF al</a>
+        }
+        <a href="/isletme/islem-gecmisi" class="btn btn-outline-secondary"><i class="fas fa-clock-rotate-left me-2"></i>İşlem geçmişi</a>
     </div>
 </div>
 
 <div class="row g-3 mb-4">
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
-                <small class="text-uppercase text-muted fw-bold d-block mb-2">Toplam Cari</small>
-                <div class="fs-4 fw-bold text-dark">@Model.ToplamCariSayisi</div>
+                <small>Toplam Cari</small>
+                <strong>@Model.ToplamCariSayisi</strong>
             </div>
         </div>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
-                <small class="text-uppercase text-muted fw-bold d-block mb-2">Toplam Borc</small>
-                <div class="fs-4 fw-bold text-danger">@Model.ToplamBorc.ToString("N2") TL</div>
+                <small>Toplam Borç</small>
+                <strong class="text-danger">@Model.ToplamBorc.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
             </div>
         </div>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
-                <small class="text-uppercase text-muted fw-bold d-block mb-2">Toplam Alacak</small>
-                <div class="fs-4 fw-bold text-success">@Model.ToplamAlacak.ToString("N2") TL</div>
+                <small>Toplam Alacak</small>
+                <strong class="text-success">@Model.ToplamAlacak.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
             </div>
         </div>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card border-0 shadow-sm h-100 metric-card">
             <div class="card-body">
-                <small class="text-uppercase text-muted fw-bold d-block mb-2">Net Bakiye</small>
-                <div class="fs-4 fw-bold @(Model.NetBakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(Model.NetBakiye).ToString("N2") TL</div>
+                <small>Net Bakiye</small>
+                <strong class="@(Model.NetBakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(Model.NetBakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
             </div>
         </div>
     </div>
 </div>
 
-<div class="row g-3 mb-4">
+<div class="row g-4 mb-4">
     <div class="col-xl-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white border-0 pt-3">
-                <h5 class="fw-bold mb-0">Bugun Ne Alindi / Satildi?</h5>
+            <div class="card-header bg-white border-0 pt-4 px-4">
+                <h5 class="fw-bold mb-0">Bugün Ne Alındı / Satıldı?</h5>
+                <small class="text-muted">Günlük hareket özeti</small>
             </div>
             <div class="table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="table align-middle mb-0 soft-table">
                     <thead class="table-light">
                         <tr>
                             <th>Cari Grubu</th>
-                            <th class="text-end">Satis</th>
-                            <th class="text-end">Alis</th>
+                            <th class="text-end">Satış</th>
+                            <th class="text-end">Alış</th>
                             <th class="text-end">Tahsilat</th>
-                            <th class="text-end">Odeme</th>
+                            <th class="text-end">Ödeme</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (Model.GunlukIslemRaporu.Count == 0)
                         {
-                            <tr><td colspan="5" class="text-center text-muted py-4">Bugun hareket yok.</td></tr>
+                            <tr><td colspan="5" class="text-center text-muted py-4">Bugün hareket yok.</td></tr>
                         }
                         else
                         {
@@ -79,10 +100,10 @@
                             {
                                 <tr>
                                     <td class="fw-semibold">@item.Donem</td>
-                                    <td class="text-end text-danger fw-bold">@item.Satis.ToString("N2") TL</td>
-                                    <td class="text-end text-primary fw-bold">@item.Alis.ToString("N2") TL</td>
-                                    <td class="text-end text-success fw-bold">@item.Tahsilat.ToString("N2") TL</td>
-                                    <td class="text-end text-warning fw-bold">@item.Odeme.ToString("N2") TL</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Satis)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Alis)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Tahsilat)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Odeme)</td>
                                 </tr>
                             }
                         }
@@ -93,18 +114,19 @@
     </div>
     <div class="col-xl-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white border-0 pt-3">
-                <h5 class="fw-bold mb-0">Bu Ay Ne Alindi / Satildi?</h5>
+            <div class="card-header bg-white border-0 pt-4 px-4">
+                <h5 class="fw-bold mb-0">Bu Ay Ne Alındı / Satıldı?</h5>
+                <small class="text-muted">Aylık hareket özeti</small>
             </div>
             <div class="table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="table align-middle mb-0 soft-table">
                     <thead class="table-light">
                         <tr>
                             <th>Cari Grubu</th>
-                            <th class="text-end">Satis</th>
-                            <th class="text-end">Alis</th>
+                            <th class="text-end">Satış</th>
+                            <th class="text-end">Alış</th>
                             <th class="text-end">Tahsilat</th>
-                            <th class="text-end">Odeme</th>
+                            <th class="text-end">Ödeme</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -118,10 +140,10 @@
                             {
                                 <tr>
                                     <td class="fw-semibold">@item.Donem</td>
-                                    <td class="text-end text-danger fw-bold">@item.Satis.ToString("N2") TL</td>
-                                    <td class="text-end text-primary fw-bold">@item.Alis.ToString("N2") TL</td>
-                                    <td class="text-end text-success fw-bold">@item.Tahsilat.ToString("N2") TL</td>
-                                    <td class="text-end text-warning fw-bold">@item.Odeme.ToString("N2") TL</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Satis)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Alis)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Tahsilat)</td>
+                                    <td class="text-end fw-semibold">@Tutar(item.Odeme)</td>
                                 </tr>
                             }
                         }
@@ -135,44 +157,44 @@
 <div class="d-grid gap-4">
     @foreach (var kategori in Model.Kategoriler)
     {
-        <section class="card border-0 shadow-sm">
-            <div class="card-body">
+        <section class="card border-0 shadow-sm report-section">
+            <div class="card-body p-4">
                 <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
                     <div>
                         <h5 class="fw-bold mb-1">@kategori.Kategori</h5>
-                        <small class="text-muted">@kategori.CariSayisi adet cari kaydi</small>
+                        <small class="text-muted">@kategori.CariSayisi adet cari kaydı</small>
                     </div>
-                    <div class="d-flex flex-wrap gap-3">
-                        <div class="text-end">
-                            <div class="small text-muted">Toplam Borc</div>
-                            <div class="fw-bold text-danger">@kategori.ToplamBorc.ToString("N2") TL</div>
+                    <div class="report-mini-grid">
+                        <div>
+                            <span>Toplam Borç</span>
+                            <strong class="text-danger">@kategori.ToplamBorc.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
                         </div>
-                        <div class="text-end">
-                            <div class="small text-muted">Toplam Alacak</div>
-                            <div class="fw-bold text-success">@kategori.ToplamAlacak.ToString("N2") TL</div>
+                        <div>
+                            <span>Toplam Alacak</span>
+                            <strong class="text-success">@kategori.ToplamAlacak.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
                         </div>
-                        <div class="text-end">
-                            <div class="small text-muted">Net Bakiye</div>
-                            <div class="fw-bold @(kategori.NetBakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(kategori.NetBakiye).ToString("N2") TL</div>
+                        <div>
+                            <span>Net Bakiye</span>
+                            <strong class="@(kategori.NetBakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(kategori.NetBakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
                         </div>
-                        <div class="text-end">
-                            <div class="small text-muted">Bugun Satis / Alis</div>
-                            <div class="fw-bold">@kategori.GunlukSatis.ToString("N2") / @kategori.GunlukAlis.ToString("N2") TL</div>
+                        <div>
+                            <span>Bugün Satış / Alış</span>
+                            <strong>@kategori.GunlukSatis.ToString("N0", ksp1.Ui.TradeUi.Tr) / @kategori.GunlukAlis.ToString("N0", ksp1.Ui.TradeUi.Tr) TL</strong>
                         </div>
-                        <div class="text-end">
-                            <div class="small text-muted">Bu Ay Satis / Alis</div>
-                            <div class="fw-bold">@kategori.AylikSatis.ToString("N2") / @kategori.AylikAlis.ToString("N2") TL</div>
+                        <div>
+                            <span>Bu Ay Satış / Alış</span>
+                            <strong>@kategori.AylikSatis.ToString("N0", ksp1.Ui.TradeUi.Tr) / @kategori.AylikAlis.ToString("N0", ksp1.Ui.TradeUi.Tr) TL</strong>
                         </div>
                     </div>
                 </div>
 
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
+                    <table class="table align-middle mb-0 soft-table">
                         <thead class="table-light">
                             <tr>
                                 <th>Cari</th>
-                                <th>Iletisim</th>
-                                <th class="text-end">Borc</th>
+                                <th>İletişim</th>
+                                <th class="text-end">Borç</th>
                                 <th class="text-end">Alacak</th>
                                 <th class="text-end">Bakiye</th>
                                 <th class="text-end">Detay</th>
@@ -198,11 +220,11 @@
                                             }
                                         </td>
                                         <td>@(string.IsNullOrWhiteSpace(cari.Telefon) ? "-" : cari.Telefon)</td>
-                                        <td class="text-end text-danger fw-semibold">@cari.Borc.ToString("N2") TL</td>
-                                        <td class="text-end text-success fw-semibold">@cari.Alacak.ToString("N2") TL</td>
-                                        <td class="text-end fw-bold @(cari.Bakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(cari.Bakiye).ToString("N2") TL</td>
+                                        <td class="text-end text-danger fw-semibold">@cari.Borc.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
+                                        <td class="text-end text-success fw-semibold">@cari.Alacak.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
+                                        <td class="text-end fw-bold @(cari.Bakiye >= 0 ? "text-danger" : "text-success")">@Math.Abs(cari.Bakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
                                         <td class="text-end">
-                                            <a href="/Home/CariDetay/@cari.Id" class="btn btn-sm btn-outline-dark">Ac</a>
+                                            <a href="/Home/CariDetay/@cari.Id" class="btn btn-sm btn-outline-dark rounded-pill px-3">Aç</a>
                                         </td>
                                     </tr>
                                 }
@@ -214,3 +236,49 @@
         </section>
     }
 </div>
+
+<style>
+    .report-mini-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(130px, 1fr));
+        gap: 10px;
+    }
+
+    .report-mini-grid div {
+        padding: 12px;
+        border: 1px solid #edf2f7;
+        border-radius: 8px;
+        background: #f8fafc;
+        text-align: right;
+    }
+
+    .report-mini-grid span {
+        display: block;
+        color: #64748b;
+        font-size: .75rem;
+        font-weight: 800;
+        text-transform: uppercase;
+    }
+
+    .report-mini-grid strong {
+        display: block;
+        margin-top: 5px;
+        font-size: .95rem;
+    }
+
+    @@media (max-width: 1199px) {
+        .report-mini-grid {
+            grid-template-columns: repeat(2, minmax(130px, 1fr));
+        }
+    }
+
+    @@media (max-width: 575px) {
+        .report-mini-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .report-mini-grid div {
+            text-align: left;
+        }
+    }
+</style>

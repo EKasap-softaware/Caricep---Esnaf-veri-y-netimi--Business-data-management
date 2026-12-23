@@ -1,0 +1,32 @@
+@{
+    Layout = "_PublicLayout";
+    ViewData["Chrome"] = "bare";
+    ViewData["TradeFromCookie"] = true;
+    ViewData["Title"] = "E-postanı doğrula - Caricep";
+    var sent = ViewBag.SentToInbox as bool? == true;
+}
+
+<div class="center-page">
+    <main class="center-card">
+        <a class="brand" href="/"><img src="/images/caricep-icon.svg" alt="" width="34" height="34" /> <span>Caricep</span></a>
+        <div class="big-ic"><i class="fa-solid fa-envelope-open-text"></i></div>
+        <h1>Son bir adım kaldı</h1>
+        <p class="sub">Hesabın açıldı. <strong>@ViewBag.Email</strong> adresine doğrulama bağlantısı hazırladık. Bağlantı 24 saat geçerli.</p>
+
+        @if (sent)
+        {
+            <div class="alert alert-ok"><i class="fa-solid fa-circle-check"></i><span>Mesaj posta kutuna gitti. Gelen kutunu, yoksa gereksiz klasörünü kontrol et.</span></div>
+        }
+        else if (ViewBag.PreviewUrl != null)
+        {
+            <div class="alert alert-warn"><i class="fa-solid fa-triangle-exclamation"></i><span>Posta sunucusu henüz bağlı değil. Bağlanana kadar doğrulama bağlantısı burada duruyor.</span></div>
+            <a class="btn btn-primary btn-lg btn-block" href="@ViewBag.PreviewUrl"><i class="fa-solid fa-circle-check"></i> E-postamı doğrula</a>
+        }
+        else
+        {
+            <div class="alert alert-err"><i class="fa-solid fa-circle-exclamation"></i><span>Posta şu an gönderilemedi. Biraz sonra giriş ekranından yeniden iste.</span></div>
+        }
+
+        <p class="auth-note"><a href="/giris"><i class="fa-solid fa-arrow-left"></i> Giriş ekranına dön</a></p>
+    </main>
+</div>

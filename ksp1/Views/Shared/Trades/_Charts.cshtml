@@ -1,0 +1,45 @@
+@using ksp1.Ui
+@model TradeDashboardModel
+@{
+    var net = Model.MonthSatis - Model.MonthAlis - Model.MonthExpense;
+    var stats = new[]
+    {
+        (Label: "Bu ay satış", Value: Model.MonthSatis, Tone: ""),
+        (Label: "Bu ay alış", Value: Model.MonthAlis, Tone: ""),
+        (Label: "Bu ay gider", Value: Model.MonthExpense, Tone: ""),
+        (Label: "Bu ay kalan", Value: net, Tone: net < 0 ? "amount-out" : "amount-in")
+    };
+}
+<section class="dash-block" id="grafikler" data-url="/Home/Grafikler">
+    <div class="month-stats">
+        @foreach (var stat in stats)
+        {
+            <div class="month-stat">
+                <span>@stat.Label</span>
+                <strong class="money-mask @stat.Tone">@TradeUi.Money(stat.Value)</strong>
+            </div>
+        }
+    </div>
+    <div class="chart-grid">
+        <figure class="app-card chart-card is-wide">
+            <figcaption><h3>Satış, alış ve gider</h3><small>Son 6 ay</small></figcaption>
+            <div class="chart-box"><canvas data-chart="aylar" role="img" aria-label="Son 6 ayın satış, alış ve gider grafiği"></canvas></div>
+        </figure>
+        <figure class="app-card chart-card">
+            <figcaption><h3>Giderler nereye gitti?</h3><small>Bu ay</small></figcaption>
+            <div class="chart-box"><canvas data-chart="giderler" role="img" aria-label="Bu ayın giderleri"></canvas></div>
+        </figure>
+        <figure class="app-card chart-card is-wide">
+            <figcaption><h3>Satış ve tahsilat</h3><small>Son 30 gün, birikerek</small></figcaption>
+            <div class="chart-box"><canvas data-chart="gunler" role="img" aria-label="Son 30 günün satış ve tahsilat grafiği"></canvas></div>
+        </figure>
+        <figure class="app-card chart-card">
+            <figcaption><h3>En çok satılanlar</h3><small>Son 30 gün</small></figcaption>
+            <div class="chart-box"><canvas data-chart="urunler" role="img" aria-label="Son 30 günde en çok satılan ürünler"></canvas></div>
+        </figure>
+        <figure class="app-card chart-card is-full">
+            <figcaption><h3>Önündeki 4 haftanın ödemeleri</h3><small>Vadesi gelen alışlar ve ödeme planları</small></figcaption>
+            <div class="chart-box is-short"><canvas data-chart="odemeler" role="img" aria-label="Önümüzdeki 4 haftanın ödemeleri"></canvas></div>
+        </figure>
+    </div>
+</section>

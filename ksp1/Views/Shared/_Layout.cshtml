@@ -1,303 +1,378 @@
 @using System.Security.Claims
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Antiforgery
+@using ksp1.Services.Trades
+@using ksp1.Ui
 @inject ksp1.Models.Context Db
 @inject IAntiforgery Antiforgery
+@inject IActiveTradeResolver TradeResolver
+@inject IConfiguration Configuration
+@functions {
+    public sealed record NavLink(string Label, string Icon, string Href, bool Active);
+    public sealed record NavSection(string Title, List<NavLink> Links);
+}
 @{
     var antiforgeryTokens = Antiforgery.GetAndStoreTokens(Context);
     var currentController = ViewContext.RouteData.Values["Controller"]?.ToString() ?? "";
     var currentAction = ViewContext.RouteData.Values["Action"]?.ToString() ?? "";
     var currentTip = Context.Request.Query["tip"].ToString();
+    var navTip = ViewData["NavTip"] as string;
     var currentUserValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
     var currentUserId = int.TryParse(currentUserValue, out var parsedUserId) ? parsedUserId : 0;
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
     var isAdmin = User.IsInRole("Admin");
-    var defaultCategories = new[] { "Bireysel", "Kurumsal", "Tedarikci" };
+    var isUserAccount = string.Equals(User.FindFirstValue("AccountTable"), "Users", StringComparison.OrdinalIgnoreCase);
+
+    var active = isAuthenticated ? await TradeResolver.ResolveAsync(User, Context) : null;
+    var profile = active?.Profile;
+    var tradeCode = profile?.Code ?? "genel";
+    var accent = profile?.Accent ?? "#0f766e";
+    var soft = profile?.Soft ?? "#e6f4f1";
+    var tradeIcon = profile?.Icon ?? "fa-store";
+    var tradeName = profile?.Name ?? "Caricep";
+    var nav = TradeUi.Nav(profile?.Code);
+    var groups = TradeUi.Groups(profile);
+
+    var displayName = User.Identity?.Name ?? "";
+    string? businessName = null;
+    if (isAuthenticated && isUserAccount && currentUserId > 0)
+    {
+        var account = await Db.Users.AsNoTracking()
+            .Where(x => x.Id == currentUserId)
+            .Select(x => new { x.BusinessName, x.FullName })
+            .FirstOrDefaultAsync();
+        businessName = account?.BusinessName;
+        if (!string.IsNullOrWhiteSpace(account?.FullName))
+        {
+            displayName = account.FullName;
+        }
+    }
+    var shopTitle = !string.IsNullOrWhiteSpace(businessName) ? businessName : (isAdmin ? "Yönetici hesabı" : displayName);
+    var initial = string.IsNullOrWhiteSpace(displayName) ? "C" : displayName.Trim().Substring(0, 1).ToUpperInvariant();
+
     var savedCategories = currentUserId > 0
         ? await Db.CariKategorileri.Where(x => x.OwnerAdminId == currentUserId).Select(x => x.Ad).ToListAsync()
         : new List<string>();
     var usedCategories = currentUserId > 0
         ? await Db.Cariler.Where(x => x.OwnerAdminId == currentUserId).Select(x => x.Tip).Distinct().ToListAsync()
         : new List<string>();
-    var cariCategories = defaultCategories
-        .Concat(savedCategories)
+    var extraCategories = savedCategories
         .Concat(usedCategories)
         .Where(x => !string.IsNullOrWhiteSpace(x))
         .Distinct(StringComparer.OrdinalIgnoreCase)
-        .OrderBy(x => Array.IndexOf(defaultCategories, x) == -1 ? 1 : 0)
-        .ThenBy(x => Array.IndexOf(defaultCategories, x) == -1 ? x : Array.IndexOf(defaultCategories, x).ToString())
+        .Where(x => TradeUi.GroupIndex(x, groups) < 0)
+        .OrderBy(x => x)
         .ToList();
+
+    Func<string, string, bool> isAt = (c, a) =>
+        string.Equals(currentController, c, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(currentAction, a, StringComparison.OrdinalIgnoreCase);
+    var tipInView = isAt("Home", "CariListesi") ? currentTip : (isAt("Home", "CariDetay") ? navTip : null);
+    var activeGroup = TradeUi.GroupIndex(tipInView, groups);
+    Func<int, bool> isGroup = i => activeGroup == i;
+    Func<string, bool> isExtra = t => tipInView != null && activeGroup < 0 && string.Equals(tipInView, t, StringComparison.OrdinalIgnoreCase);
+
+    var sections = new List<NavSection>
+    {
+        new(nav.DeskTitle, new List<NavLink>
+        {
+            new(nav.HomeLabel, nav.HomeIcon, "/Home/Index", isAt("Home", "Index")),
+        }),
+        new(nav.BookTitle, Enumerable.Range(0, 3)
+            .Select(i => new NavLink(nav.GroupLabels[i], nav.GroupIcons[i], TradeUi.ListUrl(groups[i]), isGroup(i)))
+            .ToList()),
+        new(nav.CashTitle, new List<NavLink>
+        {
+            new(nav.CalendarLabel, nav.CalendarIcon, "/Home/OdemeTakvimi", isAt("Home", "OdemeTakvimi")),
+            new(nav.ExpenseLabel, nav.ExpenseIcon, "/Home/Gider", isAt("Home", "Gider")),
+            new(nav.ReportLabel, nav.ReportIcon, "/Home/Raporlar", isAt("Home", "Raporlar"))
+        })
+    };
+
+    if (ksp1.Services.Assistant.AsistanService.Hazir(Configuration))
+    {
+        sections[0].Links.Insert(1, new("Asistan", "fa-microphone", "/asistan", isAt("Asistan", "Index")));
+    }
+
+    var bottomLinks = new List<NavLink>
+    {
+        new(nav.HomeShort, nav.HomeIcon, "/Home/Index", isAt("Home", "Index")),
+        new(nav.GroupShort[0], nav.GroupIcons[0], TradeUi.ListUrl(groups[0]), isGroup(0)),
+        new(nav.GroupShort[1], nav.GroupIcons[1], TradeUi.ListUrl(groups[1]), isGroup(1)),
+        new(nav.GroupShort[2], nav.GroupIcons[2], TradeUi.ListUrl(groups[2]), isGroup(2)),
+        new("Takvim", "fa-calendar-days", "/Home/OdemeTakvimi", isAt("Home", "OdemeTakvimi"))
+    };
+
+    var accountLinks = new List<NavLink>
+    {
+        new("Profilim", "fa-circle-user", "/Account/Profile", isAt("Account", "Profile")),
+        new("Mesajlarım", "fa-envelope-open-text", "/Messages/MyMessages", isAt("Messages", "MyMessages"))
+    };
+    if (ksp1.Services.Billing.BillingSwitch.Enabled)
+    {
+        accountLinks.Insert(1, new("Abonelik", "fa-credit-card", "/abonelik", string.Equals(currentController, "Billing", StringComparison.OrdinalIgnoreCase)));
+    }
+    if (!isAdmin)
+    {
+        accountLinks.Add(new("Destek ekibine yaz", "fa-paper-plane", "/Messages/Send", isAt("Messages", "Send")));
+    }
+    accountLinks.Add(new("Hakkımızda", "fa-circle-info", "/Home/Hakkimizda", isAt("Home", "Hakkimizda")));
+
+    var adminLinks = new List<NavLink>
+    {
+        new("Kullanıcılar", "fa-user-shield", "/Users/Index", string.Equals(currentController, "Users", StringComparison.OrdinalIgnoreCase)),
+        new("Gelen mesajlar", "fa-inbox", "/Messages/Inbox", isAt("Messages", "Inbox")),
+        new("Toplu mesaj", "fa-bullhorn", "/Messages/Broadcast", isAt("Messages", "Broadcast"))
+    };
+
+    adminLinks.Insert(1, new("Asistan üyeleri", "fa-microphone", "/yonetim/asistan", isAt("Asistan", "Yonetim")));
+    if (ksp1.Services.Billing.BillingSwitch.Enabled)
+    {
+        adminLinks.Insert(1, new("Abonelik talepleri", "fa-file-invoice-dollar", "/yonetim/abonelikler", string.Equals(currentController, "AdminBilling", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    var pageTitle = ViewData["Title"]?.ToString() ?? "Panel";
 }
 <!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="request-verification-token" content="@antiforgeryTokens.RequestToken" />
-    <title>@ViewData["Title"] - Caricep</title>
+    <title>@pageTitle - Caricep</title>
 
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#1f2937">
+    <meta name="theme-color" content="@accent">
     <meta name="application-name" content="Caricep">
     <meta name="apple-mobile-web-app-title" content="Caricep">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="icon" type="image/svg+xml" href="/images/caricep-icon.svg">
     <link rel="apple-touch-icon" href="/images/icon-192x192.png">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/simple-keyboard@latest/build/css/index.css">
-
-    <style>
-        :root {
-            --sidebar-bg: #111827;
-            --primary: #0d6efd;
-            --bg-body: #f3f4f6;
-        }
-
-        html {
-            font-size: 14px;
-            min-height: 100%;
-        }
-
-        @@media (min-width: 768px) {
-            html { font-size: 16px; }
-        }
-
-        body {
-            background-color: var(--bg-body);
-            font-family: 'Inter', sans-serif;
-            color: #374151;
-            overflow-x: hidden;
-        }
-
-        .sidebar {
-            width: 270px;
-            background: var(--sidebar-bg);
-            color: #fff;
-            position: fixed;
-            top: 0;
-            left: 0;
-            height: 100vh;
-            z-index: 1050;
-            transition: transform 0.3s ease;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .sidebar-menu {
-            padding: 16px;
-            flex-grow: 1;
-        }
-
-        .nav-link {
-            color: #9ca3af;
-            padding: 12px 14px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            text-decoration: none;
-            font-weight: 600;
-            margin-bottom: 6px;
-        }
-
-        .nav-link:hover,
-        .nav-link.active {
-            color: #fff;
-            background: var(--primary);
-        }
-
-        .main-content {
-            margin-left: 270px;
-            min-height: 100vh;
-            padding: 28px;
-            transition: margin 0.3s ease;
-        }
-
-        .topbar-mobile {
-            display: none;
-            background: #fff;
-            padding: 14px 18px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-            position: sticky;
-            top: 0;
-            z-index: 1040;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .sidebar-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.35);
-            z-index: 1045;
-            opacity: 0;
-            visibility: hidden;
-            transition: 0.3s;
-        }
-
-        @@media (max-width: 991px) {
-            .sidebar { transform: translateX(-100%); }
-            .sidebar.show { transform: translateX(0); }
-            .sidebar-overlay.show { opacity: 1; visibility: visible; }
-            .main-content { margin-left: 0; padding: 16px; }
-            .topbar-mobile { display: flex; }
-        }
-
-        #keyboard-container {
-            display: none;
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            width: 100%;
-            background: #f8f9fa;
-            padding: 15px 10px;
-            z-index: 9999;
-            box-shadow: 0 -10px 25px rgba(0,0,0,0.12);
-        }
-
-        .close-keyboard {
-            position: absolute;
-            right: 20px;
-            top: -45px;
-            background: #dc3545;
-            color: white;
-            border: none;
-            padding: 10px 25px;
-            border-radius: 10px 10px 0 0;
-        }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/caricep-theme.css" asp-append-version="true">
 </head>
-<body>
-    <div class="topbar-mobile">
-        <h5 class="m-0 fw-bolder">Caricep</h5>
-        <button class="btn btn-light" type="button" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
-    </div>
+<body class="app-body" data-trade="@tradeCode" style="--t-accent: @accent; --t-soft: @soft;">
+    <div class="app-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
 
-    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
-
-    <aside class="sidebar" id="sidebar">
-        <div class="p-4 border-bottom border-white border-opacity-10">
-            <h5 class="m-0 fw-bold">Caricep<br><small class="opacity-50 fs-6">Cari Yonetim</small></h5>
+    <aside class="app-side" id="sidebar" aria-label="Ana menü">
+        <div class="side-brand">
+            <a href="/Home/Index" class="side-logo">
+                <img src="/images/caricep-icon.svg" alt="">
+                <span>Caricep</span>
+            </a>
+            <button class="side-close" type="button" onclick="toggleSidebar()" aria-label="Menüyü kapat">
+                <i class="fas fa-xmark"></i>
+            </button>
         </div>
 
-        <div class="sidebar-menu">
-            <div class="mb-4 px-2">
-                <button id="btnPanelMode" class="btn btn-outline-warning btn-sm w-100 fw-bold mb-2" type="button" onclick="togglePanelMode()">Sanal Klavye Kapali</button>
-                <button id="installButton" class="btn btn-success btn-sm w-100 fw-bold" style="display:none;" type="button">
-                    <i class="fas fa-download me-1"></i> Uygulamayi Yukle
-                </button>
-            </div>
+        <div class="side-ws" title="@shopTitle">
+            <span class="side-ws-mark"><i class="fas @tradeIcon"></i></span>
+            <span class="side-ws-copy">
+                <strong>@shopTitle</strong>
+                <span><i class="side-ws-dot"></i>@nav.PanelName</span>
+            </span>
+        </div>
 
-            <a href="/Home/Index" class="nav-link @(currentController == "Home" && currentAction == "Index" ? "active" : "")">
-                <i class="fas fa-chart-pie me-2"></i> Genel Bakis
-            </a>
+        <nav class="side-nav">
+            @foreach (var section in sections)
+            {
+                <div class="side-label">@(section.Title)</div>
+                @foreach (var link in section.Links)
+                {
+                    <a href="@link.Href" class="side-link @(link.Active ? "is-active" : "")">
+                        <i class="fas @link.Icon"></i>
+                        <span>@link.Label</span>
+                    </a>
+                }
+            }
 
-            <div class="d-flex align-items-center justify-content-between px-3 mt-4 mb-2">
-                <span class="small opacity-50 text-uppercase">Cari Gruplari</span>
-                <button class="btn btn-sm btn-outline-light border-0 py-0 px-2" type="button" data-bs-toggle="modal" data-bs-target="#modalCariKategori" title="Kategori ekle">
+            <div class="side-label side-label-action">
+                <span>Diğer gruplar</span>
+                <button type="button" data-bs-toggle="modal" data-bs-target="#modalCariKategori" title="Grup ekle" aria-label="Grup ekle">
                     <i class="fas fa-plus"></i>
                 </button>
             </div>
-            @foreach (var kategori in cariCategories)
+            @if (extraCategories.Count == 0)
             {
-                var active = currentController == "Home" && currentAction == "CariListesi" && string.Equals(currentTip, kategori, StringComparison.OrdinalIgnoreCase);
-                var iconClass = kategori switch
+                <div class="side-hint">Kendi grubunu ekleyebilirsin.</div>
+            }
+            @foreach (var kategori in extraCategories)
+            {
+                <a href="@TradeUi.ListUrl(kategori)" class="side-link @(isExtra(kategori) ? "is-active" : "")">
+                    <i class="fas fa-tag"></i>
+                    <span>@kategori</span>
+                </a>
+            }
+
+            <div class="side-label">Hesabım</div>
+            @foreach (var link in accountLinks)
+            {
+                <a href="@link.Href" class="side-link @(link.Active ? "is-active" : "")">
+                    <i class="fas @link.Icon"></i>
+                    <span>@link.Label</span>
+                </a>
+            }
+
+            @if (isAdmin)
+            {
+                <div class="side-label">Yönetim</div>
+                @foreach (var link in adminLinks)
                 {
-                    "Bireysel" => "fa-user text-info",
-                    "Kurumsal" => "fa-building text-primary",
-                    "Tedarikci" => "fa-truck text-warning",
-                    _ => "fa-tag text-light"
-                };
-                <a href="/Home/CariListesi?tip=@Uri.EscapeDataString(kategori)" class="nav-link @(active ? "active" : "")">
-                    <i class="fas @iconClass me-2"></i> @kategori
-                </a>
+                    <a href="@link.Href" class="side-link @(link.Active ? "is-active" : "")">
+                        <i class="fas @link.Icon"></i>
+                        <span>@link.Label</span>
+                    </a>
+                }
             }
+        </nav>
 
-            <div class="px-3 mt-4 mb-2 small opacity-50 text-uppercase">Planlama</div>
-            <a href="/Home/OdemeTakvimi" class="nav-link @(currentController == "Home" && currentAction == "OdemeTakvimi" ? "active" : "")">
-                <i class="fas fa-calendar-days me-2 text-warning"></i> Odeme Takvimi
-            </a>
-            <a href="/Home/Raporlar" class="nav-link @(currentController == "Home" && currentAction == "Raporlar" ? "active" : "")">
-                <i class="fas fa-chart-column me-2 text-light"></i> Raporlar
-            </a>
-            <a href="/Messages/Send" class="nav-link @(currentController == "Messages" && currentAction == "Send" ? "active" : "")">
-                <i class="fas fa-paper-plane me-2 text-info"></i> Admine Mesaj
-            </a>
-            <a href="/Messages/MyMessages" class="nav-link @(currentController == "Messages" && currentAction == "MyMessages" ? "active" : "")">
-                <i class="fas fa-envelope-open-text me-2 text-warning"></i> Mesajlarim
-            </a>
-            <a href="/Account/Profile" class="nav-link @(currentController == "Account" && currentAction == "Profile" ? "active" : "")">
-                <i class="fas fa-user-cog me-2 text-light"></i> Profilim
-            </a>
-            <a href="/Home/Hakkimizda" class="nav-link @(currentController == "Home" && currentAction == "Hakkimizda" ? "active" : "")">
-                <i class="fas fa-circle-info me-2 text-info"></i> Hakkimizda
-            </a>
-
-            <div class="px-3 mt-4 mb-2 small opacity-50 text-uppercase">Yonetim</div>
-            <a href="/Home/Gider" class="nav-link @(currentController == "Home" && currentAction == "Gider" ? "active" : "")">
-                <i class="fas fa-wallet me-2 text-danger"></i> Giderler
-            </a>
-            @if (User.IsInRole("Admin"))
-            {
-                <a href="/Users/Index" class="nav-link @(currentController == "Users" ? "active" : "")">
-                    <i class="fas fa-user-shield me-2 text-success"></i> Kullanicilar
-                </a>
-                <a href="/Messages/Inbox" class="nav-link @(currentController == "Messages" && currentAction == "Inbox" ? "active" : "")">
-                    <i class="fas fa-inbox me-2 text-warning"></i> Gelen Mesajlar
-                </a>
-                <a href="/Messages/Broadcast" class="nav-link @(currentController == "Messages" && currentAction == "Broadcast" ? "active" : "")">
-                    <i class="fas fa-bullhorn me-2 text-info"></i> Toplu Mesaj
-                </a>
-            }
-        </div>
-
-        <div class="p-3 border-top border-white border-opacity-10">
-            <form action="/cikis" method="post" class="m-0">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="nav-link w-100 text-start bg-transparent border-0 text-danger fw-bold">
-                    <i class="fas fa-power-off me-2"></i> Guvenli Cikis
-                </button>
-            </form>
+        <div class="side-foot">
+            <button id="installButton" data-install-app class="side-tool" style="display:none;" type="button">
+                <i class="fas fa-download"></i>
+                <span>Uygulamayı yükle</span>
+            </button>
+            <div class="side-user">
+                <span class="side-user-av">@initial</span>
+                <span class="side-user-copy">
+                    <strong>@displayName</strong>
+                    <span>@(isAdmin ? "Yönetici" : tradeName + " hesabı")</span>
+                </span>
+                <form action="/cikis" method="post" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="side-user-out" title="Çıkış yap" aria-label="Çıkış yap">
+                        <i class="fas fa-arrow-right-from-bracket"></i>
+                    </button>
+                </form>
+            </div>
         </div>
     </aside>
 
+    <div class="app-main">
+        <header class="app-top">
+            <button class="top-menu" type="button" onclick="toggleSidebar()" aria-label="Menüyü aç">
+                <i class="fas fa-bars"></i>
+            </button>
+            <a href="/Home/Index" class="top-brand">
+                <img src="/images/caricep-icon.svg" alt="Caricep">
+            </a>
+            <div class="top-crumb">
+                <span>@nav.PanelName</span>
+                <i class="fas fa-chevron-right"></i>
+                <strong>@pageTitle</strong>
+            </div>
+
+            <div class="top-actions">
+                <div class="dropdown">
+                    <button class="top-add" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-plus"></i>
+                        <span>Yeni kayıt</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end app-menu">
+                        @for (var i = 0; i < 3; i++)
+                        {
+                            <li><a class="dropdown-item" href="@TradeUi.ListUrl(groups[i], true)"><i class="fas @nav.GroupIcons[i]"></i>@nav.GroupShort[i] ekle</a></li>
+                        }
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="/Home/Gider?yeni=1"><i class="fas @nav.ExpenseIcon"></i>Gider yaz</a></li>
+                        <li><a class="dropdown-item" href="/Home/OdemeTakvimi?yeni=1"><i class="fas fa-calendar-plus"></i>Ödeme planı</a></li>
+                    </ul>
+                </div>
+
+                <div class="top-trade" title="@tradeName">
+                    <span class="top-trade-icon"><i class="fas @tradeIcon"></i></span>
+                    <span class="top-trade-copy">
+                        <strong>@tradeName</strong>
+                        <small>@shopTitle</small>
+                    </span>
+                </div>
+
+                <div class="dropdown">
+                    <button class="top-avatar" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Hesap menüsü">@initial</button>
+                    <ul class="dropdown-menu dropdown-menu-end app-menu">
+                        <li class="app-menu-head">
+                            <strong>@displayName</strong>
+                            <span>@(isAdmin ? "Yönetici" : tradeName + " hesabı")</span>
+                        </li>
+                        <li><a class="dropdown-item" href="/Account/Profile"><i class="fas fa-circle-user"></i>Profilim</a></li>
+                        @if (ksp1.Services.Billing.BillingSwitch.Enabled)
+                        {
+                            <li><a class="dropdown-item" href="/abonelik"><i class="fas fa-credit-card"></i>Abonelik</a></li>
+                        }
+                        <li><a class="dropdown-item" href="/Messages/MyMessages"><i class="fas fa-envelope-open-text"></i>Mesajlarım</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <form action="/cikis" method="post" class="m-0">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="dropdown-item text-danger"><i class="fas fa-arrow-right-from-bracket"></i>Çıkış yap</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </header>
+
+        <main class="app-content">
+            @RenderBody()
+        </main>
+    </div>
+
+    <nav class="app-bottom" aria-label="Mobil menü">
+        @foreach (var link in bottomLinks)
+        {
+            <a class="bottom-tab @(link.Active ? "is-active" : "")" href="@link.Href">
+                <i class="fas @link.Icon"></i>
+                <span>@link.Label</span>
+            </a>
+        }
+    </nav>
+
     <div class="modal fade" id="modalCariKategori" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-sm">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-dark text-white border-0">
-                    <h5 class="modal-title fw-bold">Kategori Ekle</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Yeni grup</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body bg-light">
+                <div class="modal-body">
                     <form id="formCariKategori">
                         @Html.AntiForgeryToken()
-                        <label class="small fw-bold text-muted mb-1">Kategori adi</label>
-                        <input name="ad" id="kategoriAd" class="form-control form-control-lg mb-3" required placeholder="Orn. Bayiler">
-                        <button class="btn btn-dark w-100 fw-bold" type="button" onclick="saveCariKategori()">Kaydet</button>
+                        <label class="form-label" for="kategoriAd">Grup adı</label>
+                        <input name="ad" id="kategoriAd" class="form-control form-control-lg mb-3" required placeholder="Örn. Okul kantini">
+                        <button class="btn btn-accent w-100" type="button" onclick="saveCariKategori()">Kaydet</button>
                     </form>
                 </div>
             </div>
         </div>
     </div>
 
-    <main class="main-content">
-        @RenderBody()
-    </main>
-
-    <div id="keyboard-container">
-        <button class="close-keyboard" type="button" onclick="closeKeyboard()">Kapat</button>
-        <div class="simple-keyboard"></div>
+    <div class="ios-install-help" id="iosInstallHelp" aria-hidden="true">
+        <div class="ios-install-card">
+            <header>
+                <strong>iPhone'a ekle</strong>
+                <button id="closeIosInstallHelp" type="button" aria-label="Kapat">&times;</button>
+            </header>
+            <ol>
+                <li>Safari'de paylaş simgesine dokun.</li>
+                <li>"Ana Ekrana Ekle" seçeneğini seç.</li>
+                <li>Caricep telefonunda uygulama gibi açılır.</li>
+            </ol>
+        </div>
     </div>
+
+    <div class="caricep-toast-stack" id="caricepToastStack"></div>
 
     <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/simple-keyboard@latest/build/index.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.0/dist/browser/signalr.min.js"></script>
-    <script src="/js/site.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
 
     <script>
         if (window.jQuery) {
@@ -325,7 +400,7 @@
                     return;
                 }
 
-                alert(res.message || 'Kategori kaydedilemedi.');
+                alert(res.message || 'Grup kaydedilemedi.');
             });
         }
 
@@ -345,7 +420,7 @@
                     return;
                 }
 
-                if (['Cari', 'CariIslem', 'CariKategori'].includes(event.entityName)) {
+                if (['Cari', 'CariIslem', 'CariKategori'].includes(event.entityName) && !document.querySelector('.asistan')) {
                     setTimeout(() => location.reload(), 500);
                 }
             });
@@ -354,64 +429,9 @@
         }
 
         function toggleSidebar() {
-            $("#sidebar, #sidebarOverlay").toggleClass("show");
-        }
-
-        let isPanelMode = localStorage.getItem('panelMode') === 'true';
-        let keyboard;
-        let selectedInput;
-
-        document.addEventListener("DOMContentLoaded", () => {
-            const Keyboard = window.SimpleKeyboard.default;
-            keyboard = new Keyboard({
-                onChange: value => {
-                    if (selectedInput) {
-                        selectedInput.value = value;
-                        selectedInput.dispatchEvent(new Event('input', { bubbles: true }));
-                    }
-                },
-                onKeyPress: button => {
-                    if (button === "{shift}") {
-                        const layout = keyboard.options.layoutName;
-                        keyboard.setOptions({ layoutName: layout === "default" ? "shift" : "default" });
-                    }
-                    if (button === "{enter}") {
-                        closeKeyboard();
-                    }
-                },
-                layout: {
-                    default: ['1 2 3 4 5 6 7 8 9 0', 'q w e r t y u i o p g u', 'a s d f g h j k l s i', 'z x c v b n m o c , .', '{shift} {space} {bksp} {enter}'],
-                    shift: ['1 2 3 4 5 6 7 8 9 0', 'Q W E R T Y U I O P G U', 'A S D F G H J K L S I', 'Z X C V B N M O C , .', '{shift} {space} {bksp} {enter}']
-                },
-                display: { '{bksp}': 'Sil', '{enter}': 'Tamam', '{shift}': 'ABC/abc', '{space}': 'Bosluk' }
-            });
-
-            document.body.addEventListener('focusin', (e) => {
-                if (isPanelMode && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.type !== 'date') {
-                    selectedInput = e.target;
-                    keyboard.setInput(selectedInput.value);
-                    $("#keyboard-container").show();
-                }
-            });
-
-            const btn = document.getElementById('btnPanelMode');
-            const updateBtn = () => {
-                btn.className = isPanelMode ? "btn btn-warning btn-sm w-100 fw-bold mb-2" : "btn btn-outline-warning btn-sm w-100 fw-bold mb-2";
-                btn.innerText = isPanelMode ? "Tablet Modu Acik" : "Sanal Klavye Kapali";
-            };
-
-            updateBtn();
-
-            window.togglePanelMode = () => {
-                isPanelMode = !isPanelMode;
-                localStorage.setItem('panelMode', isPanelMode);
-                updateBtn();
-                if (!isPanelMode) closeKeyboard();
-            };
-        });
-
-        function closeKeyboard() {
-            $("#keyboard-container").hide();
+            document.getElementById('sidebar')?.classList.toggle('show');
+            document.getElementById('sidebarOverlay')?.classList.toggle('show');
+            document.body.classList.toggle('side-open');
         }
     </script>
 

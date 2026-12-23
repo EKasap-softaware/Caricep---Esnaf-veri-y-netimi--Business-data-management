@@ -1,0 +1,17 @@
+# Caricep asistanı için Langflow. Yalnızca bu bilgisayardan erişilir: http://localhost:7870
+name: caricep-langflow
+services:
+  langflow:
+    image: langflowai/langflow:1.14.1
+    ports:
+      - "127.0.0.1:7870:7860"
+    environment:
+      LANGFLOW_AUTO_LOGIN: "true"
+      LANGFLOW_SKIP_AUTH_AUTO_LOGIN: "true"
+      LANGFLOW_CONFIG_DIR: /app/langflow
+      DO_NOT_TRACK: "true"
+    env_file: .env
+    volumes:
+      - veri:/app/langflow
+volumes:
+  veri:

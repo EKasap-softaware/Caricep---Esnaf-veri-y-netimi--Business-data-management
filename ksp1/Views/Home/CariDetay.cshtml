@@ -3,6 +3,7 @@
 @model ksp1.Models.Cari
 @{
     ViewData["Title"] = Model.Ad;
+    ViewData["NavTip"] = Model.Tip;
     Layout = "~/Views/Shared/_Layout.cshtml";
 
     var islemler = (Model.Islemler ?? new List<ksp1.Models.CariIslem>())
@@ -18,7 +19,7 @@
         {
             yuruyenBakiye -= islem.Tutar;
         }
-        else
+        else if (islem.IslemTuru != "OdemePlani")
         {
             yuruyenBakiye += islem.Tutar;
         }
@@ -41,14 +42,14 @@
         return string.IsNullOrWhiteSpace(item.Aciklama) ? "-" : item.Aciklama;
     };
 
-    Func<decimal, string> paraMetni = tutar => tutar.ToString("N2") + " TL";
+    Func<decimal, string> paraMetni = tutar => tutar.ToString("N2", ksp1.Ui.TradeUi.Tr) + " TL";
     Func<ksp1.Models.CariIslem, bool> borcYazanIslem = item =>
         item.IslemTuru == "Satis" || item.IslemTuru == "BorcEkle" || item.IslemTuru == "Odeme";
     Func<ksp1.Models.CariIslem, string> verilenMetni = item => item.IslemTuru switch
     {
         "Satis" => gosterimMetni(item),
-        "BorcEkle" => string.IsNullOrWhiteSpace(item.Aciklama) ? "Manuel borc" : item.Aciklama,
-        "Odeme" => string.IsNullOrWhiteSpace(item.Aciklama) ? "Odeme" : item.Aciklama,
+        "BorcEkle" => string.IsNullOrWhiteSpace(item.Aciklama) ? "Borç notu" : item.Aciklama,
+        "Odeme" => string.IsNullOrWhiteSpace(item.Aciklama) ? "Ödeme" : item.Aciklama,
         _ => "-"
     };
     Func<ksp1.Models.CariIslem, string> alinanMetni = item => item.IslemTuru switch
@@ -60,11 +61,30 @@
     var toplamVerilen = islemler.Where(x => borcYazanIslem(x)).Sum(x => x.Tutar);
     var toplamAlinan = islemler.Where(x => !borcYazanIslem(x)).Sum(x => x.Tutar);
     var bakiyeDurumu = Model.Bakiye > 0
-        ? "Bu cari size borclu"
+        ? "Bu cari size borçlu"
         : Model.Bakiye < 0
             ? "Bu cariye borcunuz var"
-            : "Hesap kapali";
+            : "Hesap kapalı";
     var ekstreNo = "CAR-" + Model.Id.ToString("000000");
+    var kalanBaslik = Model.Bakiye > 0
+        ? "Kalan Borç"
+        : Model.Bakiye < 0
+            ? "Kalan Alacak"
+            : "Kalan Tutar";
+    var kalanAciklama = Model.Bakiye > 0
+        ? Model.Ad + " tarafından ödenecek toplam tutar."
+        : Model.Bakiye < 0
+            ? "Bu cariye ödenecek kalan tutar."
+            : "Bu hesapta kalan borç veya alacak yok.";
+    Func<ksp1.Models.CariIslem, string> pdfIslemEtiketi = item => item.IslemTuru switch
+    {
+        "Satis" => "Satış / Veresiye",
+        "BorcEkle" => "Borç Notu",
+        "Tahsilat" => "Ödeme Alındı",
+        "Alis" => "Alış",
+        "Odeme" => "Ödeme Yapıldı",
+        _ => "Hareket"
+    };
 
     var hazirKalemler = ViewBag.HazirKalemler as List<ksp1.Models.ViewModels.HazirKalemSecenekViewModel> ?? new();
     var birimler = ViewBag.Birimler as List<string> ?? new List<string> { "Adet", "Kg", "Litre", "Paket", "Koli", "Metre", "Saat" };
@@ -72,7 +92,118 @@
 }
 
 <div id="printArea">
-    <div class="print-only statement-sheet">
+    <div class="print-only statement-sheet statement-sheet-modern">
+        <div class="statement-top">
+            <div>
+                <div class="statement-brand">Caricep</div>
+                <div class="statement-title">Hesap Özeti</div>
+                <div class="statement-muted">Ekstre No: @ekstreNo · Hazırlanma: @DateTime.Now.ToString("dd.MM.yyyy HH:mm")</div>
+            </div>
+            <div class="statement-status @(Model.Bakiye >= 0 ? "debt" : "credit")">
+                <span>@kalanBaslik</span>
+                <strong>@paraMetni(Math.Abs(Model.Bakiye))</strong>
+                <small>@kalanAciklama</small>
+            </div>
+        </div>
+
+        <div class="statement-customer">
+            <div>
+                <span>Müşteri / Firma</span>
+                <strong>@Model.Ad</strong>
+            </div>
+            <div>
+                <span>Grup</span>
+                <strong>@Model.Tip</strong>
+            </div>
+            <div>
+                <span>Telefon</span>
+                <strong>@(string.IsNullOrWhiteSpace(Model.Telefon) ? "-" : Model.Telefon)</strong>
+            </div>
+            <div>
+                <span>Adres</span>
+                <strong>@(string.IsNullOrWhiteSpace(Model.Adres) ? "-" : Model.Adres)</strong>
+            </div>
+        </div>
+
+        <div class="statement-summary">
+            <div>
+                <span>Toplam Borç</span>
+                <strong>@paraMetni(toplamVerilen)</strong>
+            </div>
+            <div class="summary-final @(Model.Bakiye >= 0 ? "debt" : "credit")">
+                <span>@kalanBaslik</span>
+                <strong>@paraMetni(Math.Abs(Model.Bakiye))</strong>
+            </div>
+        </div>
+
+        <table class="statement-table statement-table-simple">
+            <thead>
+                <tr>
+                    <th>Tarih</th>
+                    <th>İşlem Açıklaması</th>
+                    <th class="text-end">Borç</th>
+                    <th class="text-end">Ödeme</th>
+                    <th class="text-end">Kalan</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (islemler.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="statement-empty">Bu cariye ait hesap hareketi bulunmuyor.</td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var item in islemler)
+                    {
+                        var satirBakiye = bakiyeHaritasi[item.Id];
+                        var borcTutari = borcYazanIslem(item) ? item.Tutar : 0;
+                        var alacakTutari = borcYazanIslem(item) ? 0 : item.Tutar;
+                        var miktarText = item.Miktar > 0
+                            ? item.Miktar.ToString("N2", ksp1.Ui.TradeUi.Tr) + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
+                            : "-";
+                        var detaySatiri = string.Join(" · ", new[]
+                        {
+                            gosterimMetni(item) == "-" ? string.Empty : gosterimMetni(item),
+                            miktarText == "-" ? string.Empty : miktarText,
+                            item.BirimFiyat > 0 ? "Birim: " + paraMetni(item.BirimFiyat) : string.Empty,
+                            item.VadeTarihi.HasValue ? "Vade: " + item.VadeTarihi.Value.ToString("dd.MM.yyyy") : string.Empty
+                        }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+                        <tr>
+                            <td>@item.Tarih.ToString("dd.MM.yyyy")</td>
+                            <td>
+                                <strong>@pdfIslemEtiketi(item)</strong>
+                                <small>@(string.IsNullOrWhiteSpace(detaySatiri) ? "-" : detaySatiri)</small>
+                            </td>
+                            <td class="text-end amount-debt">@(borcTutari > 0 ? paraMetni(borcTutari) : "-")</td>
+                            <td class="text-end amount-credit">@(alacakTutari > 0 ? paraMetni(alacakTutari) : "-")</td>
+                            <td class="text-end statement-balance">@paraMetni(Math.Abs(satirBakiye))</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+
+        <div class="statement-total-box @(Model.Bakiye >= 0 ? "debt" : "credit")">
+            <span>@kalanBaslik</span>
+            <strong>@paraMetni(Math.Abs(Model.Bakiye))</strong>
+            <small>@kalanAciklama</small>
+        </div>
+
+        <div class="statement-footer">
+            <div>
+                <strong>Not</strong>
+                <span>Bu ekstre Caricep kayıtlarına göre hazırlanmıştır. Lütfen ödeme yapmadan önce karşılıklı kontrol ediniz.</span>
+            </div>
+            <div class="statement-signature">
+                <span>Yetkili</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="print-only statement-sheet statement-sheet-legacy">
         <div class="statement-top">
             <div>
                 <div class="statement-brand">Caricep</div>
@@ -88,7 +219,7 @@
 
         <div class="statement-customer">
             <div>
-                <span>Cari Adi</span>
+                <span>Cari Adı</span>
                 <strong>@Model.Ad</strong>
             </div>
             <div>
@@ -109,12 +240,12 @@
             <thead>
                 <tr>
                     <th>Tarih</th>
-                    <th>Islem</th>
+                    <th>İşlem</th>
                     <th>Ne Verildi</th>
-                    <th>Ne Alindi</th>
+                    <th>Ne Alındı</th>
                     <th class="text-end">Miktar</th>
                     <th class="text-end">Birim Fiyat</th>
-                    <th class="text-end">Borc (+)</th>
+                    <th class="text-end">Borç (+)</th>
                     <th class="text-end">Alacak (-)</th>
                     <th>Vade</th>
                     <th class="text-end">Bakiye</th>
@@ -135,13 +266,13 @@
                         var borcTutari = borcYazanIslem(item) ? item.Tutar : 0;
                         var alacakTutari = borcYazanIslem(item) ? 0 : item.Tutar;
                         var miktarText = item.Miktar > 0
-                            ? item.Miktar.ToString("N2") + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
+                            ? item.Miktar.ToString("N2", ksp1.Ui.TradeUi.Tr) + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
                             : "-";
                         var vadeText = item.VadeTarihi.HasValue ? item.VadeTarihi.Value.ToString("dd.MM.yyyy") : "-";
 
                         <tr>
                             <td>@item.Tarih.ToString("dd.MM.yyyy")</td>
-                            <td>@item.IslemTuru</td>
+                            <td>@ksp1.Services.Reports.ReportBuilder.MovementLabel(item.IslemTuru)</td>
                             <td>
                                 <strong>@verilenMetni(item)</strong>
                                 @if (borcYazanIslem(item) && !string.IsNullOrWhiteSpace(item.Aciklama) && item.Aciklama != item.UrunCinsi)
@@ -171,7 +302,7 @@
         <div class="statement-footer">
             <div>
                 <strong>Not</strong>
-                <span>Bu ekstre Caricep uzerinden hazirlanmistir. Borc/Alacak durumu kayitli hareketlere gore hesaplanir.</span>
+                <span>Bu ekstre Caricep üzerinden hazırlanmıştır. Borç/alacak durumu kayıtlı hareketlere göre hesaplanır.</span>
             </div>
             <div class="statement-signature">
                 <span>Yetkili</span>
@@ -183,7 +314,7 @@
         <div class="cari-hero">
             <div class="cari-hero-main">
                 <a href="/Home/CariListesi?tip=@Model.Tip" class="back-link">
-                    <i class="fas fa-arrow-left me-1"></i> Listeye don
+                    <i class="fas fa-arrow-left me-1"></i> Listeye dön
                 </a>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                     <h2 class="cari-title">@Model.Ad</h2>
@@ -198,74 +329,133 @@
                 @if (Model.Bakiye < 0)
                 {
                     <button class="btn btn-warning rounded-pill px-4 fw-bold text-dark d-print-none" type="button" data-bs-toggle="modal" data-bs-target="#addDebtPlanModal">
-                        <i class="fas fa-calendar-plus me-2"></i>Odeme Takvimine Ekle
+                        <i class="fas fa-calendar-plus me-2"></i>Hatırlatma Ekle
                     </button>
                 }
-                <a href="/Home/OdemeTakvimi" class="btn btn-outline-warning rounded-pill px-4 fw-bold d-print-none">
-                    <i class="fas fa-calendar-days me-2"></i>Odeme Takvimi
-                </a>
-                <button class="btn btn-outline-danger rounded-pill px-4 fw-bold d-print-none" type="button" onclick="window.print()">
-                    <i class="fas fa-file-pdf me-2"></i>Ekstre Yazdir
-                </button>
+                <a class="btn btn-accent" href="/isletme/ekstre/@(Model.Id).pdf" data-pdf-paylas><i class="fas fa-share-nodes me-2"></i>PDF paylaş</a>
+                <a class="btn btn-outline-secondary" href="/isletme/ekstre/@(Model.Id).xlsx"><i class="fas fa-file-excel me-2"></i>Excel</a>
             </div>
         </div>
 
         <div class="cari-summary-panel net-only">
             <div class="balance-focus @(Model.Bakiye >= 0 ? "is-debt" : "is-credit")">
                 <span>Net Bakiye</span>
-                <strong class="money-mask">@Math.Abs(Model.Bakiye).ToString("N2") TL</strong>
+                <strong class="money-mask">@Math.Abs(Model.Bakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</strong>
                 <small>@bakiyeDurumu</small>
             </div>
         </div>
     </div>
 
-    @* Butonlar ayni kalacak sekilde yalnizca cevresindeki sayfa tasarimi sadelestirildi. *@
-    <div class="row g-2 mb-4 d-print-none quick-actions">
-        <div class="col-6 col-md-4 col-xl">
-            <button class="btn btn-danger w-100 py-3 fw-bold shadow-sm" type="button" onclick="openSaleModal()">
-                <i class="fas fa-cart-plus d-block mb-1 fs-5"></i> Satis Ekle
+    <section class="simple-action-panel d-print-none mb-4">
+        <div class="simple-action-head">
+            <div>
+                <div class="page-eyebrow mb-1">Hızlı Kayıt</div>
+                <h5 class="mb-1">Bugün ne oldu?</h5>
+                <p class="mb-0">Kasa diliyle seçin; Caricep hesap tarafını arkada düzenlesin.</p>
+                <div class="action-help mt-2">
+                    <span><b>SATIŞ</b> = müşteriye verdim</span>
+                    <span><b>ALIŞ</b> = tedarikçiden aldım</span>
+                    <span><b>PARA ALDIM</b> = müşteri ödedi</span>
+                </div>
+            </div>
+        </div>
+        <div class="quick-actions quick-actions-modern">
+            <button class="quick-action action-sale primary-action" type="button" onclick="openSaleModal()">
+                <span class="quick-icon"><i class="fas fa-plus"></i></span>
+                <span class="quick-copy">
+                    <strong>Sattım</strong>
+                    <small>Müşteriye mal/hizmet verdim. Borcuna yaz.</small>
+                </span>
+            </button>
+            <button class="quick-action action-collect primary-action" type="button" onclick="openSingleModal('Tahsilat')">
+                <span class="quick-icon"><i class="fas fa-hand-holding-dollar"></i></span>
+                <span class="quick-copy">
+                    <strong>Para Aldım</strong>
+                    <small>Müşteri ödeme yaptı. Borcundan düş.</small>
+                </span>
+            </button>
+            <button class="quick-action action-buy" type="button" onclick="openPurchaseModal()">
+                <span class="quick-icon"><i class="fas fa-boxes-stacked"></i></span>
+                <span class="quick-copy">
+                    <strong>Mal Aldım</strong>
+                    <small>Tedarikçiden alış yaptım.</small>
+                </span>
+            </button>
+            <button class="quick-action action-pay" type="button" onclick="openSingleModal('Odeme')">
+                <span class="quick-icon"><i class="fas fa-wallet"></i></span>
+                <span class="quick-copy">
+                    <strong>Para Ödedim</strong>
+                    <small>Bu cariye ödeme yaptım.</small>
+                </span>
+            </button>
+            <button class="quick-action action-note soft-action" type="button" onclick="openSingleModal('BorcEkle')">
+                <span class="quick-icon"><i class="fas fa-note-sticky"></i></span>
+                <span class="quick-copy">
+                    <strong>Borç Notu</strong>
+                    <small>Düzeltme veya eski borç ekle.</small>
+                </span>
             </button>
         </div>
-        <div class="col-6 col-md-4 col-xl">
-            <button class="btn btn-primary w-100 py-3 fw-bold shadow-sm" type="button" onclick="openPurchaseModal()">
-                <i class="fas fa-boxes-stacked d-block mb-1 fs-5"></i> Alis Ekle
+        <div class="quick-actions quick-actions-legacy">
+            <button class="quick-action action-sale" type="button" onclick="openSaleModal()">
+                <span class="quick-icon"><i class="fas fa-basket-shopping"></i></span>
+                <strong>SATIŞ</strong>
+                <small>Müşteriye ürün/hizmet verdim. Borcuna yaz.</small>
+            </button>
+            <button class="quick-action action-buy" type="button" onclick="openPurchaseModal()">
+                <span class="quick-icon"><i class="fas fa-boxes-stacked"></i></span>
+                <strong>ALIŞ</strong>
+                <small>Tedarikçiden mal/hizmet aldım.</small>
+            </button>
+            <button class="quick-action action-collect" type="button" onclick="openSingleModal('Tahsilat')">
+                <span class="quick-icon"><i class="fas fa-hand-holding-dollar"></i></span>
+                <strong>PARA ALDIM</strong>
+                <small>Müşteri borcundan ödeme yaptı.</small>
+            </button>
+            <button class="quick-action action-pay" type="button" onclick="openSingleModal('Odeme')">
+                <span class="quick-icon"><i class="fas fa-wallet"></i></span>
+                <strong>PARA ÖDEDİM</strong>
+                <small>Bu cariye ödeme yaptım.</small>
+            </button>
+            <button class="quick-action action-note" type="button" onclick="openSingleModal('BorcEkle')">
+                <span class="quick-icon"><i class="fas fa-note-sticky"></i></span>
+                <strong>BORÇ NOTU</strong>
+                <small>Elle borç ekle veya düzeltme yap.</small>
             </button>
         </div>
-        <div class="col-6 col-md-4 col-xl">
-            <button class="btn btn-success w-100 py-3 fw-bold shadow-sm" type="button" onclick="openSingleModal('Tahsilat')">
-                <i class="fas fa-money-bill-wave d-block mb-1 fs-5"></i> Tahsilat
-            </button>
-        </div>
-        <div class="col-6 col-md-4 col-xl">
-            <button class="btn btn-warning w-100 py-3 fw-bold shadow-sm" type="button" onclick="openSingleModal('Odeme')">
-                <i class="fas fa-hand-holding-dollar d-block mb-1 fs-5"></i> Odeme
-            </button>
-        </div>
-        <div class="col-12 col-md-4 col-xl">
-            <button class="btn btn-secondary w-100 py-3 fw-bold shadow-sm" type="button" onclick="openSingleModal('BorcEkle')">
-                <i class="fas fa-plus-circle d-block mb-1 fs-5"></i> Manuel Borc
-            </button>
-        </div>
+    </section>
     </div>
 
-    <div class="movement-panel d-print-none">
+    <div class="movement-panel d-print-none" id="movementPanel" data-view="table">
         <div class="movement-header">
             <div>
                 <h5>Hesap Hareketleri</h5>
-                <p>Her hareketin turu, detayi, tutari ve sonraki bakiyesi tek satirda gorunur.</p>
+                <p>Hareketleri tablo veya kart görünümünde sade şekilde inceleyin.</p>
             </div>
-            <span>@tersSiraliIslemler.Count hareket</span>
+            <div class="movement-toolbar">
+                <div class="view-switcher" role="group" aria-label="Hareket görünümü">
+                    <button class="view-switch active" type="button" data-view-option="table" onclick="setMovementView('table')" title="Tablo görünümü">
+                        <i class="fas fa-table"></i>
+                        <span>Tablo</span>
+                    </button>
+                    <button class="view-switch" type="button" data-view-option="cards" onclick="setMovementView('cards')" title="Kart görünümü">
+                        <i class="fas fa-id-card"></i>
+                        <span>Detay</span>
+                    </button>
+                </div>
+                <span class="movement-count">@tersSiraliIslemler.Count hareket</span>
+            </div>
         </div>
         <div class="table-responsive">
             <table class="table movement-table align-middle mb-0">
                 <thead>
                     <tr>
                         <th>Tarih</th>
-                        <th>Islem</th>
+                        <th>İşlem</th>
                         <th>Detay</th>
                         <th class="text-end">Tutar</th>
                         <th class="text-end">Bakiye</th>
-                        <th class="text-end">Islem</th>
+                        <th class="text-end">İşlem</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -274,15 +464,17 @@
                         <tr>
                             <td colspan="6" class="empty-state">
                                 <i class="fas fa-receipt"></i>
-                                <strong>Henuz hareket yok</strong>
-                                <span>Ilk satis, tahsilat veya odeme kaydini ustteki butonlardan ekleyebilirsiniz.</span>
+                                <strong>Henüz hareket yok</strong>
+                                <span>İlk para alma, veresiye veya ödeme kaydını yukarıdaki butonlardan ekleyebilirsiniz.</span>
                             </td>
                         </tr>
                     }
                     else
                     {
+                        var sira = 0;
                         foreach (var item in tersSiraliIslemler)
                         {
+                            sira++;
                             var satirBakiye = bakiyeHaritasi[item.Id];
                             var isBorc = borcYazanIslem(item);
                             var badgeClass = item.IslemTuru switch
@@ -306,20 +498,29 @@
                                 _ => "Hareket"
                             };
                             var miktarText = item.Miktar > 0
-                                ? item.Miktar.ToString("N2") + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
+                                ? item.Miktar.ToString("N2", ksp1.Ui.TradeUi.Tr) + (string.IsNullOrWhiteSpace(item.Birim) ? string.Empty : " " + item.Birim)
                                 : string.Empty;
-                            var fiyatText = item.BirimFiyat > 0 ? item.BirimFiyat.ToString("N2") + " TL" : string.Empty;
+                            var fiyatText = item.BirimFiyat > 0 ? item.BirimFiyat.ToString("N2", ksp1.Ui.TradeUi.Tr) + " TL" : string.Empty;
                             var vadeText = item.IslemTuru == "Alis" && item.VadeTarihi.HasValue
                                 ? "Vade: " + item.VadeTarihi.Value.ToString("dd.MM.yyyy")
                                 : string.Empty;
+                            var esnafEtiketi = item.IslemTuru switch
+                            {
+                                "Satis" => "Veresiye yazıldı",
+                                "BorcEkle" => "Borç notu",
+                                "Odeme" => "Para ödendi",
+                                "Alis" => "Mal/hizmet alındı",
+                                "Tahsilat" => "Para alındı",
+                                _ => amountLabel
+                            };
 
-                            <tr>
+                            <tr class="@(sira > 15 ? "eski-hareket" : null)">
                                 <td data-label="Tarih">
                                     <div class="date-cell">@item.Tarih.ToString("dd.MM.yyyy")</div>
                                 </td>
-                                <td data-label="Islem"><span class="movement-badge @badgeClass">@item.IslemTuru</span></td>
+                                <td data-label="İşlem"><span class="movement-badge @badgeClass">@ksp1.Services.Reports.ReportBuilder.MovementLabel(item.IslemTuru)</span></td>
                                 <td data-label="Detay">
-                                    <div class="movement-title">@amountLabel</div>
+                                    <div class="movement-title">@esnafEtiketi</div>
                                     @if (!string.IsNullOrWhiteSpace(gosterimMetni(item)) && gosterimMetni(item) != "-")
                                     {
                                         <div class="movement-description">@gosterimMetni(item)</div>
@@ -343,9 +544,9 @@
                                         <div class="small text-muted mt-1">@item.Aciklama</div>
                                     }
                                 </td>
-                                <td data-label="Tutar" class="text-end fw-bold @amountClass money-mask">@amountSign@item.Tutar.ToString("N2") TL</td>
-                                <td data-label="Bakiye" class="text-end fw-bold @netClass money-mask">@Math.Abs(satirBakiye).ToString("N2") TL</td>
-                                <td data-label="Islem" class="text-end">
+                                <td data-label="Tutar" class="text-end fw-bold @amountClass money-mask">@amountSign@item.Tutar.ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
+                                <td data-label="Bakiye" class="text-end fw-bold @netClass money-mask">@Math.Abs(satirBakiye).ToString("N2", ksp1.Ui.TradeUi.Tr) TL</td>
+                                <td data-label="İşlem" class="text-end">
                                     <button class="btn btn-sm btn-outline-primary me-1"
                                             type="button"
                                             data-id="@item.Id"
@@ -372,6 +573,12 @@
                 </tbody>
             </table>
         </div>
+        @if (tersSiraliIslemler.Count > 15)
+        {
+            <div class="text-center p-3">
+                <button class="btn btn-outline-secondary" type="button" onclick="document.getElementById('movementPanel').classList.add('hepsi'); this.parentElement.remove();">Eski @(tersSiraliIslemler.Count - 15) hareketi göster</button>
+            </div>
+        }
     </div>
 </div>
 
@@ -381,7 +588,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg">
                 <div class="modal-header bg-warning border-0">
-                    <h5 class="modal-title fw-bold text-dark">Borcu Odeme Takvimine Ekle</h5>
+                    <h5 class="modal-title fw-bold text-dark">Ödeme Hatırlatması Ekle</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form action="/Home/AddOdemePlani" method="post">
@@ -389,7 +596,7 @@
                     <input type="hidden" name="cariId" value="@Model.Id">
                     <div class="modal-body bg-light">
                         <div class="mb-3">
-                            <label class="small fw-bold text-muted mb-1">Odeme Tarihi</label>
+                            <label class="small fw-bold text-muted mb-1">Hatırlatma Tarihi</label>
                             <input type="date" class="form-control form-control-lg" name="vadeTarihi" value="@DateTime.Today.ToString("yyyy-MM-dd")" required>
                         </div>
                         <div class="mb-3">
@@ -398,7 +605,7 @@
                         </div>
                         <div>
                             <label class="small fw-bold text-muted mb-1">Not</label>
-                            <textarea class="form-control form-control-lg" name="aciklama" rows="2">Cari borcu icin odeme plani</textarea>
+                            <textarea class="form-control form-control-lg" name="aciklama" rows="2">Cari borcu için ödeme hatırlatması</textarea>
                         </div>
                     </div>
                     <div class="modal-footer border-0">
@@ -414,7 +621,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-danger text-white border-0">
-                <h5 class="modal-title fw-bold">Satis Kaydi</h5>
+                <h5 class="modal-title fw-bold">SATIŞ - Müşteriye verdim</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body bg-light">
@@ -424,19 +631,19 @@
                         <input type="date" class="form-control form-control-lg" id="saleDate" value="@DateTime.Now.ToString("yyyy-MM-dd")">
                     </div>
                     <div class="col-md-5">
-                        <label class="small fw-bold text-muted mb-1">Hazir Urun</label>
+                        <label class="small fw-bold text-muted mb-1">Ürün / Hizmet</label>
                         <select id="saleItemSelect" class="form-select form-select-lg" onchange="applyReadyItemUnit()">
-                            <option value="">Urun secin</option>
+                            <option value="">Ürün seçin</option>
                             @foreach (var kalem in hazirKalemler)
                             {
                                 <option value="@kalem.Ad">@kalem.Ad</option>
                             }
                         </select>
-                        <div class="form-text">Eklediginiz urunler sadece sizin hesabinizda gorunur.</div>
+                        <div class="form-text">Sık kullandığınız ürünleri kaydedip hızlı seçebilirsiniz.</div>
                     </div>
                     <div class="col-md-3 d-flex align-items-end">
                         <button class="btn btn-outline-danger w-100 fw-bold" type="button" onclick="openAddProductModal()">
-                            <i class="fas fa-plus me-1"></i> Urunu Ekle
+                            <i class="fas fa-plus me-1"></i> Ürün Ekle
                         </button>
                     </div>
                 </div>
@@ -460,7 +667,7 @@
                         <input type="number" id="saleUnitPrice" class="form-control form-control-lg" step="0.01" placeholder="Opsiyonel">
                     </div>
                     <div class="col-md-3">
-                        <label class="small fw-bold text-muted mb-1">Toplam Fiyat</label>
+                        <label class="small fw-bold text-muted mb-1">Toplam Tutar</label>
                         <input type="number" id="saleTotal" class="form-control form-control-lg" step="0.01" placeholder="Zorunlu">
                     </div>
                 </div>
@@ -475,7 +682,7 @@
                     <table class="table table-sm align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Urun</th>
+                                <th>Ürün</th>
                                 <th class="text-end">Miktar</th>
                                 <th class="text-end">Birim Fiyat</th>
                                 <th class="text-end">Tutar</th>
@@ -494,7 +701,7 @@
                 </div>
             </div>
             <div class="modal-footer border-0">
-                <button class="btn btn-danger w-100 fw-bold" type="button" onclick="saveSales()">Satislari Kaydet</button>
+                <button class="btn btn-danger w-100 fw-bold" type="button" onclick="saveSales()">SATIŞI Kaydet</button>
             </div>
         </div>
     </div>
@@ -504,19 +711,19 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-dark text-white border-0">
-                <h5 class="modal-title fw-bold">Hazir Urun Ekle</h5>
+                <h5 class="modal-title fw-bold">Hazır Ürün Ekle</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body bg-light">
                 <form id="addProductForm">
                     @Html.AntiForgeryToken()
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Urun Adi</label>
-                        <input class="form-control form-control-lg" name="ad" placeholder="Ornek: Ozel paket" required>
-                        <div class="form-text">Bu urunu sadece siz secersiniz; diger kullanicilara eklenmez.</div>
+                        <label class="small fw-bold text-muted mb-1">Ürün Adı</label>
+                        <input class="form-control form-control-lg" name="ad" placeholder="Örnek: Özel paket" required>
+                        <div class="form-text">Bu ürünü sadece siz seçersiniz; diğer kullanıcılara eklenmez.</div>
                     </div>
                     <div class="mb-0">
-                        <label class="small fw-bold text-muted mb-1">Varsayilan Birim</label>
+                        <label class="small fw-bold text-muted mb-1">Varsayılan Birim</label>
                         <select class="form-select form-select-lg" name="varsayilanBirim">
                             @foreach (var birim in birimler)
                             {
@@ -527,7 +734,7 @@
                 </form>
             </div>
             <div class="modal-footer border-0">
-                <button class="btn btn-dark w-100 fw-bold" type="button" onclick="saveReadyProduct()">Urunu Kaydet</button>
+                <button class="btn btn-dark w-100 fw-bold" type="button" onclick="saveReadyProduct()">Ürünü Kaydet</button>
             </div>
         </div>
     </div>
@@ -537,7 +744,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-primary text-white border-0">
-                <h5 class="modal-title fw-bold">Alis Kaydi</h5>
+                <h5 class="modal-title fw-bold">ALIŞ - Tedarikçiden aldım</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body bg-light">
@@ -551,8 +758,8 @@
                         <input type="date" class="form-control form-control-lg" name="Tarih" value="@DateTime.Now.ToString("yyyy-MM-dd")">
                     </div>
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Alinan Urun</label>
-                        <input list="hazirKalemListesi" class="form-control form-control-lg" name="UrunCinsi" placeholder="Ne alindigini yazin veya secin" required>
+                        <label class="small fw-bold text-muted mb-1">Alınan Ürün / Hizmet</label>
+                        <input list="hazirKalemListesi" class="form-control form-control-lg" name="UrunCinsi" placeholder="Ne aldığınızı yazın veya seçin" required>
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-6">
@@ -585,12 +792,12 @@
                     </div>
                     <div class="mb-3">
                         <label class="small fw-bold text-muted mb-1">Not</label>
-                        <textarea class="form-control form-control-lg" name="Aciklama" rows="2" placeholder="Isterseniz not ekleyin"></textarea>
+                        <textarea class="form-control form-control-lg" name="Aciklama" rows="2" placeholder="İsterseniz not ekleyin"></textarea>
                     </div>
                 </form>
             </div>
             <div class="modal-footer border-0">
-                <button class="btn btn-primary w-100 fw-bold" type="button" onclick="savePurchase()">Alisi Kaydet</button>
+                <button class="btn btn-primary w-100 fw-bold" type="button" onclick="savePurchase()">ALIŞI Kaydet</button>
             </div>
         </div>
     </div>
@@ -600,7 +807,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header text-white border-0" id="singleModalHeader">
-                <h5 class="modal-title fw-bold" id="singleModalTitle">Islem</h5>
+                <h5 class="modal-title fw-bold" id="singleModalTitle">İşlem</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body bg-light">
@@ -613,8 +820,8 @@
                         <input type="date" class="form-control form-control-lg" name="Tarih" value="@DateTime.Now.ToString("yyyy-MM-dd")">
                     </div>
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Aciklama</label>
-                        <input class="form-control form-control-lg" name="Aciklama" placeholder="Aciklama">
+                        <label class="small fw-bold text-muted mb-1">Açıklama</label>
+                        <input class="form-control form-control-lg" name="Aciklama" placeholder="Kısa not">
                     </div>
                     <div class="mb-3">
                         <label class="small fw-bold text-muted mb-1">Tutar</label>
@@ -633,7 +840,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-secondary text-white border-0">
-                <h5 class="modal-title fw-bold">Hareket Duzenle</h5>
+                <h5 class="modal-title fw-bold">Hareket Düzenle</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body bg-light">
@@ -643,13 +850,13 @@
                     <input type="hidden" name="CariId" id="editCariId" value="@Model.Id">
 
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Tur</label>
+                        <label class="small fw-bold text-muted mb-1">Tür</label>
                         <select class="form-select form-select-lg" name="IslemTuru" id="editType">
-                            <option value="Satis">Satis</option>
-                            <option value="Alis">Alis</option>
+                            <option value="Satis">Veresiye / Satış</option>
+                            <option value="Alis">Mal / Hizmet Aldım</option>
                             <option value="Tahsilat">Tahsilat</option>
-                            <option value="Odeme">Odeme</option>
-                            <option value="BorcEkle">Manuel Borc</option>
+                            <option value="Odeme">Ödeme</option>
+                            <option value="BorcEkle">Borç Notu</option>
                         </select>
                     </div>
                     <div class="mb-3">
@@ -694,13 +901,13 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="small fw-bold text-muted mb-1">Not / Aciklama</label>
-                        <textarea class="form-control form-control-lg" name="Aciklama" id="editNoteText" rows="2" placeholder="Aciklama"></textarea>
+                        <label class="small fw-bold text-muted mb-1">Not / Açıklama</label>
+                        <textarea class="form-control form-control-lg" name="Aciklama" id="editNoteText" rows="2" placeholder="Açıklama"></textarea>
                     </div>
                 </form>
             </div>
             <div class="modal-footer border-0">
-                <button class="btn btn-secondary w-100 fw-bold" type="button" onclick="saveEditTransaction()">Guncelle</button>
+                <button class="btn btn-secondary w-100 fw-bold" type="button" onclick="saveEditTransaction()">Güncelle</button>
             </div>
         </div>
     </div>
@@ -972,15 +1179,15 @@
 
             if (type === 'Tahsilat') {
                 header.attr('class', 'modal-header bg-success text-white border-0');
-                title.text('Tahsilat Kaydi');
+                title.text('Para Aldım');
                 button.attr('class', 'btn btn-success w-100 fw-bold text-white');
             } else if (type === 'Odeme') {
                 header.attr('class', 'modal-header bg-warning text-dark border-0');
-                title.text('Odeme Kaydi');
+                title.text('Para Ödedim');
                 button.attr('class', 'btn btn-warning w-100 fw-bold text-dark');
             } else {
                 header.attr('class', 'modal-header bg-secondary text-white border-0');
-                title.text('Manuel Borc Kaydi');
+                title.text('Borç Notu');
                 button.attr('class', 'btn btn-secondary w-100 fw-bold text-white');
             }
 
@@ -1098,6 +1305,25 @@
                 });
             });
         }
+
+        function setMovementView(view) {
+            const nextView = view === 'cards' ? 'cards' : 'table';
+            const panel = document.getElementById('movementPanel');
+            if (!panel) return;
+
+            panel.dataset.view = nextView;
+            localStorage.setItem('caricepMovementView', nextView);
+
+            document.querySelectorAll('[data-view-option]').forEach((button) => {
+                const isActive = button.dataset.viewOption === nextView;
+                button.classList.toggle('active', isActive);
+                button.setAttribute('aria-pressed', isActive.toString());
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setMovementView(localStorage.getItem('caricepMovementView') || 'table');
+        });
     </script>
     <style>
         .print-only {
@@ -1134,7 +1360,7 @@
         }
 
         .back-link:hover {
-            color: #0f766e;
+            color: var(--t-accent);
         }
 
         .cari-title {
@@ -1249,9 +1475,170 @@
             line-height: 1.15;
         }
 
-        .quick-actions .btn {
+        .simple-action-panel {
+            padding: 18px;
+            border: 1px solid #dbe3ea;
             border-radius: 8px;
-            min-height: 74px;
+            background: #fff;
+            box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
+        }
+
+        .simple-action-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 14px;
+        }
+
+        .simple-action-head h5 {
+            color: #10201f;
+            font-weight: 950;
+        }
+
+        .simple-action-head p {
+            color: #64748b;
+            font-size: .95rem;
+        }
+
+        .action-help {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .action-help span {
+            display: inline-flex;
+            align-items: center;
+            min-height: 28px;
+            padding: 4px 9px;
+            border: 1px solid #dbe3ea;
+            border-radius: 999px;
+            background: #f8fafc;
+            color: #475569;
+            font-size: .82rem;
+            font-weight: 700;
+        }
+
+        .action-help b {
+            color: #10201f;
+            margin-right: 4px;
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .quick-actions-legacy {
+            display: none !important;
+        }
+
+        .quick-actions-modern {
+            grid-template-areas:
+                "sale sale collect collect"
+                "buy pay note note";
+        }
+
+        .quick-actions-modern .action-sale { grid-area: sale; }
+        .quick-actions-modern .action-collect { grid-area: collect; }
+        .quick-actions-modern .action-buy { grid-area: buy; }
+        .quick-actions-modern .action-pay { grid-area: pay; }
+        .quick-actions-modern .action-note { grid-area: note; }
+
+        .quick-copy {
+            display: grid;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .quick-action {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-height: 92px;
+            padding: 16px 18px;
+            border: 2px solid #dbe3ea;
+            border-radius: 8px;
+            background: #fff;
+            color: #10201f;
+            text-align: left;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, .055);
+            transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease, background .16s ease;
+        }
+
+        .quick-action:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 30px rgba(15, 23, 42, .09);
+        }
+
+        .quick-icon {
+            width: 42px;
+            height: 42px;
+            flex: 0 0 auto;
+            display: grid;
+            place-items: center;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1.05rem;
+        }
+
+        .quick-action strong {
+            color: #10201f;
+            font-size: 1.16rem;
+            font-weight: 950;
+            line-height: 1.15;
+        }
+
+        .quick-action small {
+            color: #64748b;
+            font-weight: 650;
+            line-height: 1.3;
+        }
+
+        .primary-action {
+            min-height: 106px;
+        }
+
+        .primary-action strong {
+            font-size: 1.35rem;
+        }
+
+        .action-collect .quick-icon { background: #16a34a; }
+        .action-sale .quick-icon { background: #dc2626; }
+        .action-pay .quick-icon { background: #f59e0b; }
+        .action-buy .quick-icon { background: #2563eb; }
+        .action-note .quick-icon { background: #475569; }
+
+        .action-collect:hover { border-color: rgba(22, 163, 74, .35); }
+        .action-sale:hover { border-color: rgba(220, 38, 38, .35); }
+        .action-pay:hover { border-color: rgba(245, 158, 11, .45); }
+        .action-buy:hover { border-color: rgba(37, 99, 235, .35); }
+        .action-note:hover { border-color: rgba(71, 85, 105, .35); }
+
+        .action-sale {
+            background: linear-gradient(135deg, #fff, #fef2f2);
+            border-color: #fecaca;
+        }
+
+        .action-collect {
+            background: linear-gradient(135deg, #fff, #ecfdf5);
+            border-color: #bbf7d0;
+        }
+
+        .action-buy {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+        }
+
+        .action-pay {
+            background: #fffbeb;
+            border-color: #fde68a;
+        }
+
+        .soft-action {
+            background: #f8fafc;
         }
 
         .movement-panel {
@@ -1259,7 +1646,7 @@
             border: 1px solid #e2e8f0;
             border-radius: 8px;
             background: #fff;
-            box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
+            box-shadow: 0 18px 42px rgba(15, 23, 42, .07);
         }
 
         .movement-header {
@@ -1269,7 +1656,7 @@
             gap: 16px;
             padding: 20px 22px;
             border-bottom: 1px solid #e2e8f0;
-            background: #fbfefd;
+            background: linear-gradient(180deg, #ffffff, #f8fafc);
         }
 
         .movement-header h5 {
@@ -1284,17 +1671,62 @@
             color: #64748b;
         }
 
-        .movement-header > span {
+        .movement-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .view-switcher {
+            display: inline-flex;
+            gap: 4px;
+            padding: 4px;
+            border: 1px solid #dbe3ea;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+
+        .view-switch {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            min-height: 34px;
+            padding: 6px 11px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: #64748b;
+            font-size: .82rem;
+            font-weight: 850;
+            line-height: 1;
+            transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+        }
+
+        .view-switch:hover {
+            color: var(--t-accent);
+        }
+
+        .view-switch.active {
+            background: #10201f;
+            color: #fff;
+            box-shadow: 0 8px 18px rgba(16, 32, 31, .16);
+        }
+
+        .movement-count {
             flex: 0 0 auto;
             padding: 7px 10px;
-            border-radius: 999px;
-            background: #f0fdfa;
-            color: #0f766e;
+            border-radius: 8px;
+            background: #ecfdf5;
+            color: var(--t-accent);
             font-weight: 850;
         }
 
         .movement-table {
             --bs-table-bg: #fff;
+            min-width: 760px;
         }
 
         .movement-table thead th {
@@ -1390,13 +1822,108 @@
 
         .empty-state i {
             margin-bottom: 10px;
-            color: #0f766e;
+            color: var(--t-accent);
             font-size: 2rem;
         }
 
         .empty-state strong {
             color: #10201f;
             font-size: 1.1rem;
+        }
+
+        .movement-panel[data-view="cards"] .table-responsive {
+            overflow-x: visible;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table {
+            min-width: 0;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table,
+        .movement-panel[data-view="cards"] .movement-table tbody,
+        .movement-panel[data-view="cards"] .movement-table tr,
+        .movement-panel[data-view="cards"] .movement-table td {
+            display: block;
+            width: 100%;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table thead {
+            display: none;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table tbody {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 12px;
+            padding: 14px;
+            background: #f8fafc;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table tbody tr {
+            overflow: hidden;
+            border: 1px solid #dbe3ea;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 10px 26px rgba(15, 23, 42, .06);
+            transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table tbody tr:hover {
+            border-color: rgba(15, 118, 110, .28);
+            background: #fff;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, .09);
+            transform: translateY(-1px);
+        }
+
+        .movement-panel[data-view="cards"] .movement-table td {
+            display: grid;
+            grid-template-columns: minmax(92px, 32%) minmax(0, 1fr);
+            align-items: start;
+            gap: 10px;
+            padding: 11px 14px;
+            border-color: #edf2f7;
+            text-align: left !important;
+            white-space: normal;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table td::before {
+            content: attr(data-label);
+            color: #64748b;
+            font-size: .72rem;
+            font-weight: 900;
+            letter-spacing: .03em;
+            text-transform: uppercase;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table td[data-label="Detay"] {
+            grid-template-columns: 1fr;
+            padding-top: 14px;
+            padding-bottom: 14px;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table td[data-label="Detay"]::before {
+            margin-bottom: -4px;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table td[data-label="Islem"]:last-child {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            background: #fbfdff;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table td[data-label="Islem"]:last-child::before {
+            margin-right: auto;
+        }
+
+        .movement-panel[data-view="cards"] .movement-table td[data-label="Islem"]:last-child .btn {
+            width: 42px;
+            height: 38px;
+        }
+
+        .movement-panel[data-view="cards"] .movement-badge {
+            min-width: auto;
+            width: fit-content;
         }
 
         @@media (max-width: 991px) {
@@ -1423,6 +1950,22 @@
                 align-items: flex-start;
                 flex-direction: column;
             }
+
+            .movement-toolbar {
+                justify-content: space-between;
+                width: 100%;
+            }
+
+            .quick-actions {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .quick-actions-modern {
+                grid-template-areas:
+                    "sale collect"
+                    "buy pay"
+                    "note note";
+            }
         }
 
         @@media (max-width: 575px) {
@@ -1432,91 +1975,59 @@
                 padding: 18px;
             }
 
-            .quick-actions .btn {
-                min-height: 66px;
-                padding-block: 12px !important;
+            .simple-action-panel {
+                padding: 14px;
             }
 
-            .movement-panel .table-responsive {
-                overflow-x: visible;
-            }
-
-            .movement-table,
-            .movement-table tbody,
-            .movement-table tr,
-            .movement-table td {
-                display: block;
-                width: 100%;
-            }
-
-            .movement-table thead {
-                display: none;
-            }
-
-            .movement-table tbody {
-                padding: 12px;
-                background: #f8fafc;
-            }
-
-            .movement-table tbody tr {
-                margin-bottom: 12px;
-                overflow: hidden;
-                border: 1px solid #e2e8f0;
-                border-radius: 8px;
-                background: #fff;
-                box-shadow: 0 8px 22px rgba(15, 23, 42, .06);
-            }
-
-            .movement-table tbody tr:last-child {
-                margin-bottom: 0;
-            }
-
-            .movement-table td {
-                display: grid;
-                grid-template-columns: minmax(100px, 38%) minmax(0, 1fr);
-                align-items: start;
-                gap: 10px;
-                padding: 10px 12px;
-                border-color: #edf2f7;
-                text-align: left !important;
-                white-space: normal;
-            }
-
-            .movement-table td::before {
-                content: attr(data-label);
-                color: #64748b;
-                font-size: .72rem;
-                font-weight: 900;
-                letter-spacing: .03em;
-                text-transform: uppercase;
-            }
-
-            .movement-table td[data-label="Detay"] {
-                grid-template-columns: 1fr;
-            }
-
-            .movement-table td[data-label="Detay"]::before {
-                margin-bottom: -4px;
-            }
-
-            .movement-table td[data-label="Islem"]:last-child {
-                display: flex;
-                justify-content: flex-end;
+            .quick-actions {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 8px;
             }
 
-            .movement-table td[data-label="Islem"]:last-child::before {
-                margin-right: auto;
+            .quick-actions-modern {
+                grid-template-areas:
+                    "sale collect"
+                    "buy pay"
+                    "note note";
             }
 
-            .movement-table td[data-label="Islem"]:last-child .btn {
-                width: 42px;
-                height: 38px;
+            .quick-action {
+                min-height: 86px;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+                padding: 12px;
             }
 
-            .movement-badge {
-                min-width: auto;
-                width: fit-content;
+            .primary-action {
+                min-height: 96px;
+            }
+
+            .quick-icon {
+                width: 36px;
+                height: 36px;
+            }
+
+            .quick-action strong,
+            .primary-action strong {
+                font-size: 1rem;
+            }
+
+            .quick-action small {
+                font-size: .78rem;
+            }
+
+            .movement-panel .table-responsive {
+                overflow-x: auto;
+            }
+
+            .movement-toolbar,
+            .view-switcher {
+                width: 100%;
+            }
+
+            .view-switch {
+                flex: 1 1 0;
             }
         }
 
@@ -1556,6 +2067,10 @@
                 display: block !important;
             }
 
+            .statement-sheet-legacy {
+                display: none !important;
+            }
+
             #printArea {
                 width: 100%;
             }
@@ -1574,7 +2089,7 @@
             }
 
             .statement-brand {
-                color: #0f766e;
+                color: var(--t-accent);
                 font-size: 20px;
                 font-weight: 800;
                 letter-spacing: 0;
@@ -1595,9 +2110,10 @@
             }
 
             .statement-status {
-                border: 1px solid #d1d5db;
-                min-width: 150px;
-                padding: 8px 10px;
+                border: 2px solid var(--t-accent);
+                border-radius: 8px;
+                min-width: 190px;
+                padding: 10px 12px;
                 text-align: right;
             }
 
@@ -1613,7 +2129,7 @@
 
             .statement-status strong {
                 display: block;
-                font-size: 16px;
+                font-size: 19px;
                 line-height: 1.15;
                 margin: 3px 0;
             }
@@ -1658,6 +2174,43 @@
                 word-break: break-word;
             }
 
+            .statement-summary {
+                display: grid;
+                grid-template-columns: 1fr 1.15fr;
+                gap: 8px;
+                margin-top: 10px;
+            }
+
+            .statement-summary > div {
+                border: 1px solid #d1d5db;
+                border-radius: 8px;
+                padding: 9px 10px;
+                background: #f9fafb !important;
+            }
+
+            .statement-summary span,
+            .statement-total-box span,
+            .statement-total-box small {
+                color: #4b5563;
+                display: block;
+                font-size: 9px;
+                font-weight: 800;
+                text-transform: uppercase;
+            }
+
+            .statement-summary strong {
+                display: block;
+                color: #111827;
+                font-size: 15px;
+                line-height: 1.1;
+                margin-top: 5px;
+            }
+
+            .statement-summary .summary-final {
+                border-color: var(--t-accent);
+                background: #ecfdf5 !important;
+            }
+
             .statement-table {
                 border-collapse: collapse;
                 margin-top: 12px;
@@ -1678,23 +2231,23 @@
                 background: #111827 !important;
                 border: 1px solid #111827;
                 color: #fff !important;
-                font-size: 8.5px;
+                font-size: 9px;
                 font-weight: 800;
-                padding: 6px 5px;
+                padding: 7px 6px;
                 text-transform: uppercase;
             }
 
             .statement-table td {
                 border: 1px solid #d1d5db;
-                font-size: 8.8px;
-                padding: 6px 5px;
+                font-size: 9.2px;
+                padding: 7px 6px;
                 vertical-align: top;
                 word-break: break-word;
             }
 
             .statement-table td strong {
                 display: block;
-                font-size: 9.2px;
+                font-size: 10px;
                 line-height: 1.2;
             }
 
@@ -1710,16 +2263,11 @@
                 background: #f9fafb !important;
             }
 
-            .statement-table th:nth-child(1) { width: 8%; }
-            .statement-table th:nth-child(2) { width: 8%; }
-            .statement-table th:nth-child(3) { width: 16%; }
-            .statement-table th:nth-child(4) { width: 16%; }
-            .statement-table th:nth-child(5) { width: 8%; }
-            .statement-table th:nth-child(6) { width: 9%; }
-            .statement-table th:nth-child(7) { width: 10%; }
-            .statement-table th:nth-child(8) { width: 10%; }
-            .statement-table th:nth-child(9) { width: 7%; }
-            .statement-table th:nth-child(10) { width: 8%; }
+            .statement-table-simple th:nth-child(1) { width: 12%; }
+            .statement-table-simple th:nth-child(2) { width: 43%; }
+            .statement-table-simple th:nth-child(3) { width: 15%; }
+            .statement-table-simple th:nth-child(4) { width: 15%; }
+            .statement-table-simple th:nth-child(5) { width: 15%; }
 
             .text-end {
                 text-align: right !important;
@@ -1733,6 +2281,35 @@
                 color: #6b7280;
                 padding: 18px !important;
                 text-align: center;
+            }
+
+            .statement-total-box {
+                border: 2px solid var(--t-accent);
+                border-radius: 8px;
+                margin-left: auto;
+                margin-top: 12px;
+                padding: 10px 12px;
+                width: 255px;
+                background: #ecfdf5 !important;
+                text-align: right;
+            }
+
+            .statement-total-box strong {
+                display: block;
+                color: var(--t-accent);
+                font-size: 24px;
+                line-height: 1.05;
+                margin: 5px 0;
+            }
+
+            .statement-total-box.debt strong,
+            .summary-final.debt strong {
+                color: #b91c1c !important;
+            }
+
+            .statement-total-box.credit strong,
+            .summary-final.credit strong {
+                color: #047857 !important;
             }
 
             .statement-footer {

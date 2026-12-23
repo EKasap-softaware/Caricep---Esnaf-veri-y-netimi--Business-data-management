@@ -6,77 +6,89 @@
     var isAdminProfile = ViewBag.IsAdminProfile == true;
 }
 
-<div class="profile-hero mb-4">
-    <div>
-        <div class="small text-uppercase text-muted fw-bold mb-2">Hesap</div>
-        <h3 class="fw-bold mb-1">Profilim</h3>
-        <small class="text-muted">Telefon ve hesap bilgilerini buradan guncelleyebilirsin.</small>
-    </div>
+<div class="profile-hero mb-4 p-4">
+    <div class="page-eyebrow mb-2">Hesap</div>
+    <h3 class="fw-bold mb-1">Profilim</h3>
+    <small class="text-muted">İletişim ve işletme bilgilerinizi buradan güncelleyebilirsiniz.</small>
 </div>
 
 @if (TempData["ProfileSuccess"] != null)
 {
-    <div class="alert alert-success">@TempData["ProfileSuccess"]</div>
+    <div class="alert alert-success border-0 shadow-sm">@TempData["ProfileSuccess"]</div>
 }
 @if (TempData["ProfileError"] != null)
 {
-    <div class="alert alert-danger">@TempData["ProfileError"]</div>
+    <div class="alert alert-danger border-0 shadow-sm">@TempData["ProfileError"]</div>
 }
 @if (TempData["ProfileInfo"] != null || ViewBag.Info != null)
 {
-    <div class="alert alert-info">@(TempData["ProfileInfo"] ?? ViewBag.Info)</div>
+    <div class="alert alert-info border-0 shadow-sm">@(TempData["ProfileInfo"] ?? ViewBag.Info)</div>
 }
 
-<div class="card border-0 shadow-sm profile-card">
-    <div class="card-body p-4">
-        <form method="post" action="/Account/UpdateProfile">
-            @Html.AntiForgeryToken()
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label">Kullanici adi</label>
-                    <input class="form-control" value="@Model.Username" readonly />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Rol</label>
-                    <input class="form-control" value="@Model.Role" readonly />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Ad Soyad</label>
-                    <input class="form-control" name="fullName" value="@Model.FullName" required @(isAdminProfile ? "readonly" : "") />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">E-posta</label>
-                    <input class="form-control" type="email" name="email" value="@Model.Email" required @(isAdminProfile ? "readonly" : "") />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Telefon</label>
-                    <input class="form-control" name="phone" value="@Model.Phone" placeholder="0544 561 88 71" @(isAdminProfile ? "readonly" : "") />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Isletme turu</label>
-                    <input class="form-control" name="businessType" value="@Model.BusinessType" placeholder="Perakende, hizmet, sahsi takip..." @(isAdminProfile ? "readonly" : "") />
-                </div>
+<div class="row g-4">
+    <div class="col-xl-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+                <div class="profile-avatar mb-3">@((Model.FullName ?? Model.Username ?? "C").Trim().Substring(0, 1).ToUpperInvariant())</div>
+                <h5 class="fw-bold mb-1">@Model.FullName</h5>
+                <div class="text-muted mb-3">@Model.Email</div>
+                <span class="badge rounded-pill text-bg-dark px-3 py-2">@Model.Role</span>
             </div>
+        </div>
+    </div>
+    <div class="col-xl-8">
+        <div class="card border-0 shadow-sm profile-card">
+            <div class="card-body p-4">
+                <form method="post" action="/Account/UpdateProfile">
+                    @Html.AntiForgeryToken()
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Kullanıcı adı</label>
+                            <input class="form-control form-control-lg" value="@Model.Username" readonly />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Rol</label>
+                            <input class="form-control form-control-lg" value="@Model.Role" readonly />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Ad Soyad</label>
+                            <input class="form-control form-control-lg" name="fullName" value="@Model.FullName" required @(isAdminProfile ? "readonly" : "") />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">E-posta</label>
+                            <input class="form-control form-control-lg" type="email" name="email" value="@Model.Email" required @(isAdminProfile ? "readonly" : "") />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Telefon</label>
+                            <input class="form-control form-control-lg" name="phone" value="@Model.Phone" placeholder="0544 561 88 71" @(isAdminProfile ? "readonly" : "") />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">İşletme türü</label>
+                            <input class="form-control form-control-lg" name="businessType" value="@Model.BusinessType" placeholder="Perakende, hizmet, şahsi takip..." @(isAdminProfile ? "readonly" : "") />
+                        </div>
+                    </div>
 
-            <div class="mt-4">
-                <button type="submit" class="btn btn-dark rounded-pill px-4 fw-bold" @(isAdminProfile ? "disabled" : "")>
-                    <i class="fas fa-save me-2"></i>Kaydet
-                </button>
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-dark rounded-pill px-4 fw-bold" @(isAdminProfile ? "disabled" : "")>
+                            <i class="fas fa-save me-2"></i>Kaydet
+                        </button>
+                    </div>
+                </form>
             </div>
-        </form>
+        </div>
     </div>
 </div>
 
 <style>
-    .profile-hero {
-        padding: 22px;
-        border: 1px solid #e2e8f0;
+    .profile-avatar {
+        width: 72px;
+        height: 72px;
+        display: grid;
+        place-items: center;
         border-radius: 8px;
-        background: #fff;
-        box-shadow: 0 14px 34px rgba(17, 24, 39, .05);
-    }
-
-    .profile-card {
-        border-radius: 8px;
+        background: #ccfbf1;
+        color: var(--t-accent);
+        font-size: 2rem;
+        font-weight: 900;
     }
 </style>

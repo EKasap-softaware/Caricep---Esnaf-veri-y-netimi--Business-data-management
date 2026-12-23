@@ -50,6 +50,24 @@ namespace ksp1.Controllers.Api.Mobile
 
         protected IQueryable<CariKategori> ScopedCariKategorileri => Context.CariKategorileri.Where(x => x.OwnerAdminId == CurrentUserId);
 
+        /// <summary>
+        /// Hesabın 3 cari grubu (web ile aynı): yeni hesaplarda Müşteriler/Firmalar/Tedarikçiler,
+        /// eski esnaf bölümüyle açılmış hesaplarda o bölümün grup adları.
+        /// </summary>
+        protected async Task<string[]> AccountGroupsAsync()
+        {
+            string? tradeCode = null;
+            if (string.Equals(User.FindFirstValue("AccountTable"), "Users", StringComparison.OrdinalIgnoreCase))
+            {
+                tradeCode = await Context.Users.AsNoTracking()
+                    .Where(x => x.Id == CurrentUserId)
+                    .Select(x => x.TradeCode)
+                    .FirstOrDefaultAsync();
+            }
+
+            return ksp1.Ui.TradeUi.Groups(ksp1.Services.Trades.TradeCatalog.ForAccount(tradeCode));
+        }
+
         protected Task<Cari?> FindOwnedCariAsync(int id)
         {
             return ScopedCariler.FirstOrDefaultAsync(x => x.Id == id);

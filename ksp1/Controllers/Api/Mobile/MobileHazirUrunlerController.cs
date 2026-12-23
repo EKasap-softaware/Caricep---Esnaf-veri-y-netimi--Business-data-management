@@ -1,3 +1,4 @@
+using ksp1.Infrastructure;
 using ksp1.Models;
 using ksp1.Models.ApiResponses;
 using Microsoft.AspNetCore.Mvc;
@@ -19,6 +20,7 @@ namespace ksp1.Controllers.Api.Mobile
         }
 
         [HttpPost]
+        [TekKayit]
         public async Task<IActionResult> CreateReadyProduct([FromBody] MobileReadyProductCreateRequest request)
         {
             var name = request.Name?.Trim() ?? string.Empty;

@@ -1,0 +1,43 @@
+name: CI-CD
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  derle-test:
+    name: Derle ve test et
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet restore ksp1.sln
+      - run: dotnet build ksp1.sln -c Release --no-restore
+      - run: dotnet test ksp1.sln -c Release --no-build
+
+  yayin-paketi:
+    name: Yayin paketini hazirla
+    needs: derle-test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet publish ksp1/ksp1.csproj -c Release -o yayin
+      # Sunucudaki ayarlarin ve verilerin uzerine yazilmasin
+      - run: rm -rf yayin/appsettings*.json yayin/App_Data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caricep-yayin-${{ github.run_number }}
+          path: yayin
+          retention-days: 14

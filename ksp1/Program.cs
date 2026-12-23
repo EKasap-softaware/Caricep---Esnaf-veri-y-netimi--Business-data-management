@@ -1,11 +1,14 @@
 using ksp1.Models;
+using ksp1.Models.ApiResponses;
 using ksp1.Hubs;
+using ksp1.Infrastructure;
 using ksp1.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,9 +34,14 @@ builder.Services.AddRateLimiter(options =>
             AutoReplenishment = true
         });
     });
+
+    // Yapay zeka her istekte para yazar: arka arkaya 20 istek, sonra 2 dakikada bir yeni hak (günde en çok ~740).
+    options.AddPolicy("asistan", context => RateLimitPartition.GetTokenBucketLimiter(
+        context.User.FindFirst("AccountTable")?.Value + ":" + context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+        _ => new TokenBucketRateLimiterOptions { TokenLimit = 20, TokensPerPeriod = 1, ReplenishmentPeriod = TimeSpan.FromMinutes(2), QueueLimit = 0, AutoReplenishment = true }));
 });
 
-builder.Services.AddControllersWithViews()
+builder.Services.AddControllersWithViews(options => options.ModelBinderProviders.Insert(0, new DecimalBinderProvider()))
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.PropertyNamingPolicy = null;
@@ -49,18 +57,37 @@ builder.Services.AddSession(options =>
     options.Cookie.SecurePolicy = secureCookiePolicy;
 });
 
+// Abonelik şalteri: false = abonelik pasif, herkes ücretsiz ve sınırsız (bkz. Services/Billing/BillingSwitch.cs)
+ksp1.Services.Billing.BillingSwitch.Enabled = builder.Configuration.GetValue<bool>("Billing:Enabled");
+
 var defaultConnection = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(defaultConnection))
 {
     throw new InvalidOperationException("ConnectionStrings:DefaultConnection ayarlanmadan uygulama baslatilamaz.");
 }
 
-builder.Services.AddDbContext<Context>(options =>
+using (var schemaLog = LoggerFactory.Create(logging => logging.AddConsole()))
+{
+    SchemaGuard.Apply(defaultConnection, schemaLog.CreateLogger("SchemaGuard"));
+}
+
+builder.Services.AddDbContextPool<Context>(options =>
     options.UseSqlServer(defaultConnection));
 
 builder.Services.AddSingleton<IRabbitMqPublisher, RabbitMqPublisher>();
+builder.Services.AddHostedService<VeriBakimService>();
+builder.Services.AddScoped<ksp1.Services.Reports.ReportBuilder>();
+builder.Services.AddScoped<ksp1.Services.Assistant.AsistanAbonelik>();
+builder.Services.AddHttpClient<ksp1.Services.Assistant.AsistanService>(client => client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddSingleton<IAdminMessageStore, FileAdminMessageStore>();
 builder.Services.AddScoped<IRealtimeEventService, RealtimeEventService>();
+builder.Services.AddSingleton<ksp1.Services.Trades.ITradeCatalog, ksp1.Services.Trades.TradeCatalog>();
+builder.Services.AddScoped<ksp1.Services.Trades.IActiveTradeResolver, ksp1.Services.Trades.ActiveTradeResolver>();
+builder.Services.AddSingleton<ksp1.Services.Email.IEmailSender, ksp1.Services.Email.ConfigurableEmailSender>();
+builder.Services.AddScoped<ksp1.Services.Billing.IPaymentGateway, ksp1.Services.Billing.DeferredBankPaymentGateway>();
+builder.Services.AddSingleton<ksp1.Services.Billing.IPlanCatalog, ksp1.Services.Billing.PlanCatalog>();
+builder.Services.AddScoped<ksp1.Services.Billing.IPlanResolver, ksp1.Services.Billing.PlanResolver>();
+builder.Services.AddScoped<ksp1.Services.Billing.IPlanGuard, ksp1.Services.Billing.PlanGuard>();
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "RequestVerificationToken";
@@ -108,6 +135,8 @@ builder.Services.AddDataProtection()
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        options.Cookie.Name = "Caricep.MobileAuth";
+        options.Cookie.Path = "/";
         options.LoginPath = "/giris";
         options.AccessDeniedPath = "/giris";
         options.ExpireTimeSpan = TimeSpan.FromDays(30);
@@ -119,8 +148,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         {
             if (context.Request.Path.StartsWithSegments("/api"))
             {
-                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                return Task.CompletedTask;
+                return WriteApiErrorAsync(
+                    context.Response,
+                    StatusCodes.Status401Unauthorized,
+                    "Oturum suresi doldu. Lutfen tekrar giris yapin.");
             }
 
             context.Response.Redirect(context.RedirectUri);
@@ -130,8 +161,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         {
             if (context.Request.Path.StartsWithSegments("/api"))
             {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return Task.CompletedTask;
+                return WriteApiErrorAsync(
+                    context.Response,
+                    StatusCodes.Status403Forbidden,
+                    "Bu islem icin yetkiniz yok.");
             }
 
             context.Response.Redirect(context.RedirectUri);
@@ -182,7 +215,7 @@ app.Use(async (context, next) =>
     context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
     context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
     context.Response.Headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
-    context.Response.Headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    context.Response.Headers.TryAdd("Permissions-Policy", "camera=(), microphone=(self), geolocation=()");
     if (context.Request.Path.StartsWithSegments("/giris") || context.Request.Path.StartsWithSegments("/kayit"))
     {
         context.Response.Headers.TryAdd("Cache-Control", "no-store, no-cache, max-age=0");
@@ -207,16 +240,34 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseCors("CaricepCors");
-app.UseRateLimiter();
 app.UseSession();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHub<NotificationHub>("/notificationHub");
 app.MapHub<AppEventHub>("/hubs/app-events");
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Marketing}/{action=Index}/{id?}");
 
 app.Run();
+
+static Task WriteApiErrorAsync(HttpResponse response, int statusCode, string message)
+{
+    response.StatusCode = statusCode;
+    response.ContentType = "application/json; charset=utf-8";
+
+    var body = JsonSerializer.Serialize(new ApiResponse<object?>
+    {
+        Success = false,
+        Message = message,
+        Data = null,
+        StatusCode = statusCode
+    }, new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = null
+    });
+
+    return response.WriteAsync(body);
+}

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Varlık katmanı: veritabanı tablolarının sınıfları. Hiçbir katmana bağlı değildir. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ksp1.Models</RootNamespace>
+  </PropertyGroup>
+
+</Project>

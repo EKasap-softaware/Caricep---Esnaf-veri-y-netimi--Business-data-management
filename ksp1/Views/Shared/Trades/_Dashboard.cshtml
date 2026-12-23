@@ -1,0 +1,26 @@
+@using ksp1.Ui
+@model TradeDashboardModel
+@{
+    var day = TradeUi.Day(Model.Profile?.Code);
+    var debtors = Model.TopDebtors(Model.People.Concat(Model.Firms), 5);
+}
+<div class="dash">
+    <partial name="Trades/_Today" model="Model" />
+
+    <partial name="Trades/_Charts" model="Model" />
+
+    <section class="dash-block">
+        <div class="block-head">
+            <h2>Defterlerin</h2>
+            <p>Hesaplar üç grupta durur. Birine dokun, içindeki kişileri gör.</p>
+        </div>
+        <partial name="Trades/_Groups" model="Model" />
+    </section>
+
+    <div class="dash-row cols-2">
+        <partial name="Trades/_Accounts" model='new AccountListVm("En çok borçlu olanlar", "fa-hand-holding-dollar", Model.Tip(0), debtors, false, "Kimseden alacağın yok", day.CustomerHint)' />
+        <partial name="Trades/_Payments" model='new PanelVm(Model, "Ödeme günlerin", null, day.BuyIcon)' />
+    </div>
+
+    <partial name="Trades/_Recent" model='new PanelVm(Model, "Son yazılanlar")' />
+</div>
