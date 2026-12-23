@@ -1,0 +1,13 @@
+# LiteLLM'in "telefon rehberi": uygulama takma adı çağırır, LiteLLM gerçek modele bağlar.
+model_list:
+  # GÖREV (Adım 1): Bu ilk kayıt hazır. Oku ve anla.
+  - model_name: akilli
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  # GÖREV (Adım 5): Buraya "hizli" adında ikinci bir model ekle.
+  #   Gerçek model: anthropic/claude-haiku-5-5  (daha ucuz ve hızlı)
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY   # LiteLLM'in kendi kapı şifresi

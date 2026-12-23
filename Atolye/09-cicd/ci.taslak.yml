@@ -1,0 +1,24 @@
+# GÖREV: Bu dosyayı doldur, sonra şuraya KOPYALA:
+#   <Atolye kök klasörü>/.github/workflows/ci.yml
+# (GitHub sadece o klasördeki dosyaları çalıştırır.)
+
+name: CI
+
+# GÖREV (Adım 2): Ne zaman çalışsın?
+#   main'e her push'ta ve main'e açılan her Pull Request'te.
+on:
+  # TODO
+
+jobs:
+  test:
+    runs-on: ubuntu-latest      # GitHub'ın verdiği ücretsiz Linux makine
+    steps:
+      # GÖREV (Adım 2): Adımları yaz.
+      #   1) Kodu çek:            uses: actions/checkout@v4
+      #   2) .NET kur:            uses: actions/setup-dotnet@v4   (with: dotnet-version: '9.0.x')
+      #   3) Testleri çalıştır:   run: dotnet test 04-unit-test/Magaza.Tests
+      # TODO
+
+  # GÖREV (Adım 5): Testler geçerse Lab 01'deki Docker image'ını build et.
+  #   needs: test     -> test job'u başarılı olmadan başlamaz
+  # TODO
