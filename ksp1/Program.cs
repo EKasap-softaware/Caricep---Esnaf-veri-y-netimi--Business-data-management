@@ -35,10 +35,10 @@ builder.Services.AddRateLimiter(options =>
         });
     });
 
-    // Yapay zeka her istekte para yazar: kullanıcı başına dakikada 15 istek.
-    options.AddPolicy("asistan", context => RateLimitPartition.GetFixedWindowLimiter(
+    // Yapay zeka her istekte para yazar: arka arkaya 20 istek, sonra 2 dakikada bir yeni hak (günde en çok ~740).
+    options.AddPolicy("asistan", context => RateLimitPartition.GetTokenBucketLimiter(
         context.User.FindFirst("AccountTable")?.Value + ":" + context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        _ => new TokenBucketRateLimiterOptions { TokenLimit = 20, TokensPerPeriod = 1, ReplenishmentPeriod = TimeSpan.FromMinutes(2), QueueLimit = 0, AutoReplenishment = true }));
 });
 
 builder.Services.AddControllersWithViews(options => options.ModelBinderProviders.Insert(0, new DecimalBinderProvider()))
@@ -77,6 +77,7 @@ builder.Services.AddDbContextPool<Context>(options =>
 builder.Services.AddSingleton<IRabbitMqPublisher, RabbitMqPublisher>();
 builder.Services.AddHostedService<VeriBakimService>();
 builder.Services.AddScoped<ksp1.Services.Reports.ReportBuilder>();
+builder.Services.AddScoped<ksp1.Services.Assistant.AsistanAbonelik>();
 builder.Services.AddHttpClient<ksp1.Services.Assistant.AsistanService>(client => client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddSingleton<IAdminMessageStore, FileAdminMessageStore>();
 builder.Services.AddScoped<IRealtimeEventService, RealtimeEventService>();

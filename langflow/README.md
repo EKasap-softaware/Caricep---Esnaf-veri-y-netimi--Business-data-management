@@ -19,8 +19,14 @@ Kapatmak için: `docker compose -f langflow\docker-compose.yml down`
 Paylaşımlı hostinge Langflow kurulamaz. Sunucudaki `appsettings.json` içine yalnızca şunu ekle, asistan Claude'a doğrudan bağlanır:
 
 ```json
-"Asistan": { "AnthropicApiKey": "ANAHTARIN" }
+"Asistan": {
+  "AnthropicApiKey": "ANAHTARIN",
+  "AylikTutar": 1545,
+  "OdemeBilgisi": "Ad Soyad, TR00 ... Açıklamaya e-postanı yaz."
+}
 ```
+
+Asistan ücretlidir: üye ister, parası gelince **Yönetim > Asistan üyeleri** sayfasından onaylarsın, 30 gün açılır.
 
 Bu ayar yoksa menüde Asistan görünmez. Aynı talimatı kullanır: `Caricep.Business/Assistant/talimat.txt`.
 Langflow'da talimatı değiştirirsen bu dosyayı da değiştir.

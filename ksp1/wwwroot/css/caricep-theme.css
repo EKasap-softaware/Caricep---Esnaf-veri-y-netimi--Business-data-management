@@ -525,3 +525,10 @@ body.app-body {
   .app-content .calendar-cell { min-height: 58px; }
   .app-content .calendar-events > .small { display: none; }
 }
+.asistan-paket { display: grid; justify-items: center; gap: 14px; max-width: 460px; margin: 24px auto; padding: 32px 28px; background: #fff; text-align: center; }
+.asistan-paket h1 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.asistan-paket p, .asistan-paket small { margin: 0; color: var(--muted); }
+.asistan-paket .balon { max-width: none; }
+.asistan-fiyat { display: flex; align-items: baseline; gap: 8px; }
+.asistan-fiyat strong { font-family: var(--font-head); font-size: 2rem; }
+.asistan-fiyat span { color: var(--muted); }

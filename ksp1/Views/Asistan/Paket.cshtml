@@ -1,0 +1,30 @@
+@using ksp1.Controllers
+@using ksp1.Ui
+@model AsistanPaketPage
+@{
+    ViewData["Title"] = "Asistan";
+}
+<div class="asistan">
+    <section class="app-card asistan-paket">
+        <span class="icon-box"><i class="fas fa-microphone"></i></span>
+        <h1>Söyle, Caricep yazsın</h1>
+        <p>"Ahmet'e 500 lira veresiye yaz" de, onayla, kaydolsun. Borç sor, gider yaz, günün özetini al.</p>
+        <div class="asistan-fiyat"><strong>@TradeUi.Money(Model.Tutar)</strong><span>30 gün</span></div>
+        @if (Model.TalepBekliyor)
+        {
+            <div class="balon is-ok w-100">Talebin alındı. Ödemen ulaşınca asistan açılır.</div>
+            @if (!string.IsNullOrWhiteSpace(Model.OdemeBilgisi))
+            {
+                <div class="balon w-100"><b>Ödeme bilgisi</b><br />@Model.OdemeBilgisi</div>
+            }
+        }
+        else
+        {
+            <form method="post" action="/asistan/iste" class="w-100">
+                @Html.AntiForgeryToken()
+                <button class="btn btn-accent btn-lg w-100" type="submit">Asistanı istiyorum</button>
+            </form>
+        }
+        <small>Otomatik yenilenmez, karttan para çekilmez. Cari takip ücretsiz kalır.</small>
+    </section>
+</div>

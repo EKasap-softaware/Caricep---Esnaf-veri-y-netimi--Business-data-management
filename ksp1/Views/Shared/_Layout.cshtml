@@ -125,6 +125,7 @@
         new("Toplu mesaj", "fa-bullhorn", "/Messages/Broadcast", isAt("Messages", "Broadcast"))
     };
 
+    adminLinks.Insert(1, new("Asistan üyeleri", "fa-microphone", "/yonetim/asistan", isAt("Asistan", "Yonetim")));
     if (ksp1.Services.Billing.BillingSwitch.Enabled)
     {
         adminLinks.Insert(1, new("Abonelik talepleri", "fa-file-invoice-dollar", "/yonetim/abonelikler", string.Equals(currentController, "AdminBilling", StringComparison.OrdinalIgnoreCase)));

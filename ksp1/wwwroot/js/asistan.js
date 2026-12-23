@@ -49,7 +49,7 @@
         const bekle = ekle('div', 'balon', 'Düşünüyorum…');
         try {
             const r = await gonder('/asistan/sor', { mesaj });
-            if (r.status === 429) throw new Error('Çok hızlı gidiyorsun, bir dakika sonra tekrar dene.');
+            if (r.status === 429) throw new Error('Çok hızlı gidiyorsun, birkaç dakika sonra tekrar dene.');
             if (!r.ok) throw new Error('Asistana ulaşamadım. Sayfayı yenileyip tekrar dene.');
             const cevap = await r.json();
             bekle.textContent = cevap.Mesaj;

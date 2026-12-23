@@ -127,7 +127,7 @@ namespace ksp1.Services.Billing
                 .FirstOrDefaultAsync(cancellationToken) ?? false;
 
             var approved = await _context.AbonelikTalepleri.AsNoTracking()
-                .Where(x => x.UserId == userId && x.Status == SubscriptionStatuses.Onaylandi)
+                .Where(x => x.UserId == userId && x.Status == SubscriptionStatuses.Onaylandi && x.PlanCode != Assistant.AsistanAbonelik.PaketKodu)
                 .OrderByDescending(x => x.CreatedAt)
                 .ThenByDescending(x => x.Id)
                 .Select(x => new { x.PlanCode, x.CreatedAt })

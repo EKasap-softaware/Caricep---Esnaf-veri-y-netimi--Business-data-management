@@ -1,0 +1,46 @@
+@using ksp1.Controllers
+@using ksp1.Services.Assistant
+@using ksp1.Services.Billing
+@using ksp1.Ui
+@model List<AsistanYonetimSatiri>
+@{
+    ViewData["Title"] = "Asistan üyeleri";
+}
+<div class="page-hero mb-4">
+    <h3 class="mb-1">Asistan üyeleri</h3>
+    <small class="text-muted">Parası gelen talebi onayla. Asistan 30 gün açılır, sonra kendiliğinden kapanır.</small>
+</div>
+<section class="app-card">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0 soft-table">
+            <thead><tr><th>Üye</th><th class="text-end">Tutar</th><th>Durum</th><th></th></tr></thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="4" class="text-center text-muted py-4">Henüz isteyen yok.</td></tr>
+                }
+                @foreach (var row in Model)
+                {
+                    var bekliyor = row.Talep.Status == SubscriptionStatuses.BankaAnlasmasiBekleniyor;
+                    var bitis = AsistanAbonelik.Bitis(row.Talep);
+                    var acik = row.Talep.Status == SubscriptionStatuses.Onaylandi && bitis > DateTime.Now;
+                    <tr>
+                        <td><div class="fw-semibold">@row.Ad</div><div class="small text-muted">@row.Eposta @row.Telefon</div></td>
+                        <td class="text-end">@TradeUi.Money(row.Talep.Amount)</td>
+                        <td>@(bekliyor ? "Ödeme bekliyor" : acik ? bitis.ToString("d MMMM yyyy", TradeUi.Tr) + " gününe kadar açık" : row.Talep.Status == SubscriptionStatuses.Onaylandi ? "Süresi doldu" : "Kapalı")</td>
+                        <td class="text-end">
+                            @if (bekliyor)
+                            {
+                                <form method="post" action="/yonetim/asistan/@row.Talep.Id/onayla" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-accent btn-sm" onclick="return confirm('Ödeme hesabına geçti mi?')">Para geldi, aç</button></form>
+                            }
+                            @if (bekliyor || acik)
+                            {
+                                <form method="post" action="/yonetim/asistan/@row.Talep.Id/kapat" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-outline-secondary btn-sm" onclick="return confirm('Kapatılsın mı?')">Kapat</button></form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

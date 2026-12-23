@@ -47,6 +47,7 @@ namespace ksp1.Controllers
         {
             var requests = await _context.AbonelikTalepleri
                 .AsNoTracking()
+                .Where(x => x.PlanCode != ksp1.Services.Assistant.AsistanAbonelik.PaketKodu)
                 .OrderByDescending(x => x.CreatedAt)
                 .ThenByDescending(x => x.Id)
                 .ToListAsync();
@@ -213,7 +214,7 @@ namespace ksp1.Controllers
 
         private async Task<IActionResult> ChangeStatusAsync(int id, string status, string? back)
         {
-            var request = await _context.AbonelikTalepleri.FirstOrDefaultAsync(x => x.Id == id);
+            var request = await _context.AbonelikTalepleri.FirstOrDefaultAsync(x => x.Id == id && x.PlanCode != ksp1.Services.Assistant.AsistanAbonelik.PaketKodu);
             if (request == null)
             {
                 TempData["AdminBillingHata"] = "Talep bulunamadı.";
@@ -272,7 +273,7 @@ namespace ksp1.Controllers
         private async Task<int> SupersedeApprovedAsync(int userId, int? exceptId)
         {
             var approved = await _context.AbonelikTalepleri
-                .Where(x => x.UserId == userId && x.Status == SubscriptionStatuses.Onaylandi && x.Id != (exceptId ?? 0))
+                .Where(x => x.UserId == userId && x.Status == SubscriptionStatuses.Onaylandi && x.Id != (exceptId ?? 0) && x.PlanCode != ksp1.Services.Assistant.AsistanAbonelik.PaketKodu)
                 .ToListAsync();
 
             foreach (var item in approved)
