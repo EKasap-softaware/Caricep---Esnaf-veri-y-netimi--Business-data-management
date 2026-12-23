@@ -168,21 +168,21 @@ namespace ksp1.Controllers
                 .ToListAsync();
 
             var monthlyTotals = await VisibleCariIslemler
-                .Where(x => x.Tarih.Date >= monthStart)
+                .Where(x => x.Tarih >= monthStart)
                 .GroupBy(x => x.IslemTuru)
                 .Select(x => new { Type = x.Key, Total = x.Sum(i => i.Tutar) })
                 .AsNoTracking()
                 .ToDictionaryAsync(x => x.Type, x => x.Total);
 
             var todayTotals = await VisibleCariIslemler
-                .Where(x => x.Tarih.Date == today)
+                .Where(x => x.Tarih >= today && x.Tarih < today.AddDays(1))
                 .GroupBy(x => x.IslemTuru)
                 .Select(x => new { Type = x.Key, Total = x.Sum(i => i.Tutar) })
                 .AsNoTracking()
                 .ToDictionaryAsync(x => x.Type, x => x.Total);
 
             var expenseTotals = await ScopedGiderler
-                .Where(x => x.Tarih.Date >= monthStart)
+                .Where(x => x.Tarih >= monthStart)
                 .GroupBy(x => x.Tur)
                 .Select(x => new { Category = x.Key, Total = x.Sum(g => g.Tutar) })
                 .OrderByDescending(x => x.Total)
@@ -190,7 +190,7 @@ namespace ksp1.Controllers
                 .AsNoTracking()
                 .ToListAsync();
             var monthExpense = await ScopedGiderler
-                .Where(x => x.Tarih.Date >= monthStart)
+                .Where(x => x.Tarih >= monthStart)
                 .SumAsync(x => (decimal?)x.Tutar) ?? 0;
 
             var ownerIds = recent
@@ -500,6 +500,7 @@ namespace ksp1.Controllers
             try
             {
                 var cariId = islemler.First().CariId;
+                await _context.LockCariAsync(CurrentUserId, cariId);
                 var cari = await ScopedCariler.FirstOrDefaultAsync(x => x.Id == cariId);
                 if (cari == null)
                 {
@@ -538,6 +539,7 @@ namespace ksp1.Controllers
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
+                await _context.LockCariAsync(CurrentUserId, islem.CariId);
                 var cari = await ScopedCariler.FirstOrDefaultAsync(x => x.Id == islem.CariId);
                 if (cari == null)
                 {
@@ -573,6 +575,7 @@ namespace ksp1.Controllers
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
+                await LockCariOfIslemAsync(islem.Id);
                 var current = await ScopedCariIslemler.FirstOrDefaultAsync(x => x.Id == islem.Id);
 
                 if (current == null)
@@ -620,6 +623,7 @@ namespace ksp1.Controllers
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
+                await LockCariOfIslemAsync(id);
                 var islem = await ScopedCariIslemler.FirstOrDefaultAsync(x => x.Id == id);
                 if (islem == null)
                 {
@@ -650,6 +654,7 @@ namespace ksp1.Controllers
         {
             var today = DateTime.Today;
             var monthStart = new DateTime(today.Year, today.Month, 1);
+            var yearStart = new DateTime(today.Year, 1, 1);
             kategori = string.IsNullOrWhiteSpace(kategori) || kategori == "Hepsi" ? null : kategori.Trim();
 
             var tumKategoriler = await ScopedGiderler
@@ -668,11 +673,11 @@ namespace ksp1.Controllers
 
             ViewBag.SeciliKategori = kategori ?? "Hepsi";
             ViewBag.TumKategoriler = tumKategoriler;
-            ViewBag.Gunluk = await giderQuery.Where(x => x.Tarih.Date == today).SumAsync(x => (decimal?)x.Tutar) ?? 0;
-            ViewBag.Aylik = await giderQuery.Where(x => x.Tarih.Month == today.Month && x.Tarih.Year == today.Year).SumAsync(x => (decimal?)x.Tutar) ?? 0;
-            ViewBag.Yillik = await giderQuery.Where(x => x.Tarih.Year == today.Year).SumAsync(x => (decimal?)x.Tutar) ?? 0;
+            ViewBag.Gunluk = await giderQuery.Where(x => x.Tarih >= today && x.Tarih < today.AddDays(1)).SumAsync(x => (decimal?)x.Tutar) ?? 0;
+            ViewBag.Aylik = await giderQuery.Where(x => x.Tarih >= monthStart && x.Tarih < monthStart.AddMonths(1)).SumAsync(x => (decimal?)x.Tutar) ?? 0;
+            ViewBag.Yillik = await giderQuery.Where(x => x.Tarih >= yearStart && x.Tarih < yearStart.AddYears(1)).SumAsync(x => (decimal?)x.Tutar) ?? 0;
             var kategoriOzetleri = await giderQuery
-                .Where(x => x.Tarih.Date >= monthStart)
+                .Where(x => x.Tarih >= monthStart)
                 .GroupBy(x => x.Tur)
                 .Select(x => new
                 {
@@ -732,7 +737,7 @@ namespace ksp1.Controllers
             var monthStart = new DateTime(today.Year, today.Month, 1);
             var raporIslemleri = await VisibleCariIslemler
                 .Include(x => x.Cari)
-                .Where(x => x.Tarih.Date >= monthStart)
+                .Where(x => x.Tarih >= monthStart)
                 .AsNoTracking()
                 .ToListAsync();
             var kategoriSirasi = await TradeGroupsAsync();
@@ -861,6 +866,7 @@ namespace ksp1.Controllers
             var plan = new CariIslem
             {
                 CariId = cari.Id,
+                Cari = cari,
                 OwnerAdminId = CurrentUserId,
                 IslemTuru = "OdemePlani",
                 UrunCinsi = "Odeme plani",
@@ -1092,6 +1098,12 @@ namespace ksp1.Controllers
                 UserName = User.Identity?.Name,
                 CreatedAt = DateTime.Now
             });
+        }
+
+        private async Task LockCariOfIslemAsync(int islemId)
+        {
+            var cariId = await ScopedCariIslemler.Where(x => x.Id == islemId).Select(x => x.CariId).FirstOrDefaultAsync();
+            await _context.LockCariAsync(CurrentUserId, cariId);
         }
 
         private static void ApplyBalance(Cari cari, CariIslem islem)

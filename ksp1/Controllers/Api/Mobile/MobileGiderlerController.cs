@@ -16,6 +16,8 @@ namespace ksp1.Controllers.Api.Mobile
         public async Task<IActionResult> GetExpenses()
         {
             var today = DateTime.Today;
+            var monthStart = new DateTime(today.Year, today.Month, 1);
+            var yearStart = new DateTime(today.Year, 1, 1);
             var giderler = await ScopedGiderler
                 .OrderByDescending(x => x.Tarih)
                 .AsNoTracking()
@@ -23,9 +25,9 @@ namespace ksp1.Controllers.Api.Mobile
 
             var response = new MobileExpenseSummaryResponse
             {
-                Gunluk = await ScopedGiderler.Where(x => x.Tarih.Date == today).SumAsync(x => (decimal?)x.Tutar) ?? 0,
-                Aylik = await ScopedGiderler.Where(x => x.Tarih.Month == today.Month && x.Tarih.Year == today.Year).SumAsync(x => (decimal?)x.Tutar) ?? 0,
-                Yillik = await ScopedGiderler.Where(x => x.Tarih.Year == today.Year).SumAsync(x => (decimal?)x.Tutar) ?? 0,
+                Gunluk = await ScopedGiderler.Where(x => x.Tarih >= today && x.Tarih < today.AddDays(1)).SumAsync(x => (decimal?)x.Tutar) ?? 0,
+                Aylik = await ScopedGiderler.Where(x => x.Tarih >= monthStart && x.Tarih < monthStart.AddMonths(1)).SumAsync(x => (decimal?)x.Tutar) ?? 0,
+                Yillik = await ScopedGiderler.Where(x => x.Tarih >= yearStart && x.Tarih < yearStart.AddYears(1)).SumAsync(x => (decimal?)x.Tutar) ?? 0,
                 Giderler = giderler.Select(x => new MobileExpenseResponse
                 {
                     Id = x.Id,

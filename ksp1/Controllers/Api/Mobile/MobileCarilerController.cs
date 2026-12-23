@@ -240,6 +240,7 @@ namespace ksp1.Controllers.Api.Mobile
             using var transaction = await Context.Database.BeginTransactionAsync();
             try
             {
+                await Context.LockCariAsync(CurrentUserId, id);
                 var cari = await FindOwnedCariAsync(id);
                 if (cari == null)
                 {
@@ -309,6 +310,7 @@ namespace ksp1.Controllers.Api.Mobile
             using var transaction = await Context.Database.BeginTransactionAsync();
             try
             {
+                await Context.LockCariAsync(CurrentUserId, id);
                 var cari = await FindOwnedCariAsync(id);
                 if (cari == null)
                 {
@@ -402,6 +404,7 @@ namespace ksp1.Controllers.Api.Mobile
             using var transaction = await Context.Database.BeginTransactionAsync();
             try
             {
+                await LockCariOfTransactionAsync(id);
                 var current = await FindOwnedTransactionAsync(id);
                 if (current == null)
                 {
@@ -468,6 +471,7 @@ namespace ksp1.Controllers.Api.Mobile
             using var transaction = await Context.Database.BeginTransactionAsync();
             try
             {
+                await LockCariOfTransactionAsync(id);
                 var islem = await FindOwnedTransactionAsync(id);
                 if (islem == null)
                 {
@@ -493,6 +497,12 @@ namespace ksp1.Controllers.Api.Mobile
                 await transaction.RollbackAsync();
                 return Failure("Hareket silinemedi.");
             }
+        }
+
+        private async Task LockCariOfTransactionAsync(int islemId)
+        {
+            var cariId = await ScopedCariIslemler.Where(x => x.Id == islemId).Select(x => x.CariId).FirstOrDefaultAsync();
+            await Context.LockCariAsync(CurrentUserId, cariId);
         }
 
         private async Task EnsureCategoryExistsAsync(string? ad)

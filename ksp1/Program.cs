@@ -65,7 +65,7 @@ using (var schemaLog = LoggerFactory.Create(logging => logging.AddConsole()))
     SchemaGuard.Apply(defaultConnection, schemaLog.CreateLogger("SchemaGuard"));
 }
 
-builder.Services.AddDbContext<Context>(options =>
+builder.Services.AddDbContextPool<Context>(options =>
     options.UseSqlServer(defaultConnection));
 
 builder.Services.AddSingleton<IRabbitMqPublisher, RabbitMqPublisher>();
