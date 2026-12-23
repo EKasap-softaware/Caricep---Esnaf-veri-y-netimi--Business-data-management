@@ -69,6 +69,7 @@ builder.Services.AddDbContextPool<Context>(options =>
     options.UseSqlServer(defaultConnection));
 
 builder.Services.AddSingleton<IRabbitMqPublisher, RabbitMqPublisher>();
+builder.Services.AddHostedService<VeriBakimService>();
 builder.Services.AddSingleton<IAdminMessageStore, FileAdminMessageStore>();
 builder.Services.AddScoped<IRealtimeEventService, RealtimeEventService>();
 builder.Services.AddSingleton<ksp1.Services.Trades.ITradeCatalog, ksp1.Services.Trades.TradeCatalog>();

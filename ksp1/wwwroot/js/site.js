@@ -316,3 +316,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+// Çift kayıt önlemi (ekran tarafı): sayfayı gönderen formlarda butonu kısa süre kilitler.
+// Asıl koruma sunucudaki TekKayit filtresidir; bu yalnızca kullanıcıya "alındı" hissi verir.
+document.addEventListener('submit', event => {
+    window.setTimeout(() => {
+        if (event.defaultPrevented) {
+            return;
+        }
+
+        const buttons = event.target.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"]');
+        buttons.forEach(button => { button.disabled = true; });
+        window.setTimeout(() => buttons.forEach(button => { button.disabled = false; }), 5000);
+    }, 0);
+});

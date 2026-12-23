@@ -1,3 +1,4 @@
+using ksp1.Infrastructure;
 using ksp1.Models;
 using ksp1.Models.ViewModels;
 using ksp1.Security;
@@ -323,6 +324,7 @@ namespace ksp1.Controllers
         }
 
         [HttpPost]
+        [TekKayit]
         public async Task<IActionResult> SaveCariKategori(string ad)
         {
             ad = (ad ?? string.Empty).Trim();
@@ -352,6 +354,7 @@ namespace ksp1.Controllers
         }
 
         [HttpPost]
+        [TekKayit]
         public async Task<IActionResult> SaveCari(Cari cari)
         {
             if (!ModelState.IsValid)
@@ -447,6 +450,7 @@ namespace ksp1.Controllers
         }
 
         [HttpPost]
+        [TekKayit]
         public async Task<IActionResult> AddHazirUrun(string ad, string? varsayilanBirim)
         {
             ad = (ad ?? string.Empty).Trim();
@@ -489,6 +493,7 @@ namespace ksp1.Controllers
         }
 
         [HttpPost]
+        [TekKayit]
         public async Task<IActionResult> AddCokluIslem([FromBody] List<CariIslem>? islemler)
         {
             if (islemler == null || !islemler.Any())
@@ -529,6 +534,7 @@ namespace ksp1.Controllers
         }
 
         [HttpPost]
+        [TekKayit]
         public async Task<IActionResult> AddIslem(CariIslem islem)
         {
             if (islem == null || islem.CariId == 0)
@@ -700,6 +706,7 @@ namespace ksp1.Controllers
         }
 
         [HttpPost]
+        [TekKayit]
         public async Task<IActionResult> AddGider(Gider gider)
         {
             gider.OwnerAdminId = CurrentUserId;
@@ -811,6 +818,7 @@ namespace ksp1.Controllers
         }
 
         [HttpPost]
+        [TekKayit]
         public async Task<IActionResult> AddOdemePlani(int? cariId, string? cariAd, string? cariTip, DateTime vadeTarihi, decimal tutar, string? aciklama)
         {
             cariAd = CleanText(cariAd);

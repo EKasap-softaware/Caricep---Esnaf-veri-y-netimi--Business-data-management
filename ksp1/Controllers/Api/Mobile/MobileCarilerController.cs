@@ -1,3 +1,4 @@
+using ksp1.Infrastructure;
 using ksp1.Models;
 using ksp1.Models.ApiResponses;
 using ksp1.Services;
@@ -35,6 +36,7 @@ namespace ksp1.Controllers.Api.Mobile
         }
 
         [HttpPost("kategoriler")]
+        [TekKayit]
         public async Task<IActionResult> CreateKategori([FromBody] MobileSaveCategoryRequest request)
         {
             var ad = request.Ad?.Trim() ?? string.Empty;
@@ -145,6 +147,7 @@ namespace ksp1.Controllers.Api.Mobile
         }
 
         [HttpPost]
+        [TekKayit]
         public async Task<IActionResult> CreateCari([FromBody] MobileSaveCariRequest request)
         {
             var tip = request.Tip?.Trim() ?? string.Empty;
@@ -229,6 +232,7 @@ namespace ksp1.Controllers.Api.Mobile
         }
 
         [HttpPost("{id:int}/islemler")]
+        [TekKayit]
         public async Task<IActionResult> AddTransaction(int id, [FromBody] MobileSaveTransactionRequest request)
         {
             var type = request.IslemTuru?.Trim() ?? string.Empty;
@@ -300,6 +304,7 @@ namespace ksp1.Controllers.Api.Mobile
         }
 
         [HttpPost("{id:int}/satislar")]
+        [TekKayit]
         public async Task<IActionResult> AddBulkSales(int id, [FromBody] MobileBulkSaleRequest request)
         {
             if (request.Items == null || request.Items.Count == 0)

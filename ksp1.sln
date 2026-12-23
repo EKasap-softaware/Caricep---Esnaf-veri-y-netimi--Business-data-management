@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Caricep.DataAccess", "Caric
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Caricep.Business", "Caricep.Business\Caricep.Business.csproj", "{9316861B-EB02-49C5-B9B2-4C75C5223E8E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Caricep.Tests", "Caricep.Tests\Caricep.Tests.csproj", "{566D4684-0650-4A65-8338-DF5596D5F61D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,6 +35,10 @@ Global
 		{9316861B-EB02-49C5-B9B2-4C75C5223E8E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9316861B-EB02-49C5-B9B2-4C75C5223E8E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9316861B-EB02-49C5-B9B2-4C75C5223E8E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{566D4684-0650-4A65-8338-DF5596D5F61D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{566D4684-0650-4A65-8338-DF5596D5F61D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{566D4684-0650-4A65-8338-DF5596D5F61D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{566D4684-0650-4A65-8338-DF5596D5F61D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

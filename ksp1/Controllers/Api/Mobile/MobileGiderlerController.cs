@@ -1,3 +1,4 @@
+using ksp1.Infrastructure;
 using ksp1.Models;
 using ksp1.Models.ApiResponses;
 using Microsoft.AspNetCore.Mvc;
@@ -42,6 +43,7 @@ namespace ksp1.Controllers.Api.Mobile
         }
 
         [HttpPost]
+        [TekKayit]
         public async Task<IActionResult> CreateExpense([FromBody] MobileSaveExpenseRequest request)
         {
             var tur = request.Tur?.Trim() ?? string.Empty;

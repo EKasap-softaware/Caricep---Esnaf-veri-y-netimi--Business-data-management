@@ -20,6 +20,8 @@ namespace ksp1.Services
         private readonly IConfiguration _configuration;
         private readonly ILogger<RabbitMqPublisher> _logger;
         private readonly Channel<(string EventName, byte[] Body)>? _queue;
+        private IConnection? _connection;
+        private IModel? _channel;
 
         public RabbitMqPublisher(IConfiguration configuration, ILogger<RabbitMqPublisher> logger)
         {
@@ -61,13 +63,45 @@ namespace ksp1.Services
                 }
                 catch (Exception ex)
                 {
+                    CloseConnection();
                     _logger.LogWarning(ex, "RabbitMQ event publish edilemedi: {EventName}", eventName);
                 }
             }
         }
 
+        // Yalnızca SendLoopAsync çağırır (tek okuyucu), bu yüzden bağlantı kilitsiz paylaşılabilir.
         private void Send(byte[] body)
         {
+            var channel = EnsureChannel();
+            var properties = channel.CreateBasicProperties();
+            properties.Persistent = true;
+            properties.ContentType = "application/json";
+            channel.BasicPublish(ExchangeName, routingKey: string.Empty, basicProperties: properties, body: body);
+        }
+
+        private void CloseConnection()
+        {
+            try
+            {
+                _connection?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "RabbitMQ baglantisi kapatilamadi.");
+            }
+
+            _connection = null;
+            _channel = null;
+        }
+
+        private IModel EnsureChannel()
+        {
+            if (_channel?.IsOpen == true)
+            {
+                return _channel;
+            }
+
+            CloseConnection();
             var factory = new ConnectionFactory
             {
                 HostName = _configuration["RabbitMQ:HostName"],
@@ -81,14 +115,10 @@ namespace ksp1.Services
                 factory.Port = port;
             }
 
-            using var connection = factory.CreateConnection();
-            using var channel = connection.CreateModel();
-            channel.ExchangeDeclare(ExchangeName, ExchangeType.Fanout, durable: true, autoDelete: false);
-
-            var properties = channel.CreateBasicProperties();
-            properties.Persistent = true;
-            properties.ContentType = "application/json";
-            channel.BasicPublish(ExchangeName, routingKey: string.Empty, basicProperties: properties, body: body);
+            _connection = factory.CreateConnection();
+            _channel = _connection.CreateModel();
+            _channel.ExchangeDeclare(ExchangeName, ExchangeType.Fanout, durable: true, autoDelete: false);
+            return _channel;
         }
     }
 }
